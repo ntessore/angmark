@@ -46,10 +46,26 @@ The command prints one line for each benchmark, with the following quantities:
 
 The number of threads is not controlled by the benchmark, and should be stated with the timings.
 
-There are two options to save the results:
+## Using the results elsewhere
 
-- `--json=results.jsonl` appends one line in JSON format for each benchmark. The line contains the values of every run, with times in seconds, together with the software versions, the processor, and the environment variables for the number of threads. The results of several codes can be collected in the same file.
-- `--output=spectra.npz` saves the spectra of the last run.
+Two more commands run the benchmarks for further analysis, and select them in the same way.
+The first one prints the results in JSON format, with one line for each benchmark:
+
+```sh
+angmark json my_wrapper.py > results.jsonl
+```
+
+The line contains the values of every run, with times in seconds, together with the software versions, the processor, and the environment variables for the number of threads.
+Anything that the code itself prints goes to the standard error.
+
+The second one runs the code once for each benchmark, and saves the spectra:
+
+```sh
+angmark spectra my_wrapper.py spectra.npz
+```
+
+The file contains an array of shape `(ells, tracers, tracers)` for each benchmark, under the name of the benchmark.
+With `--save-ells=ells.npz`, the multipoles are saved in a second file under the same names.
 
 ## Information about the benchmarks
 

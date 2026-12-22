@@ -21,22 +21,34 @@ from rich.table import Table
 from . import __version__, benchmarks
 from .benchmarks import list_benchmarks, list_suites, load, select
 
-HELP = f"""usage: angmark [-h] [--version] command ...
+USAGE = f"""usage: angmark [-h] [--version] command ...
 
 {__doc__}
 
-commands:
-    create  create a wrapper
-    run     run the benchmarks with a wrapper
-    list    list the benchmarks
-    info    explain the benchmarks, and what to cite
-
+common commands:
+    create   create a wrapper
+    run      run benchmarks
+    list     list benchmarks
+    info     explain benchmarks
+"""
+INTRO = f"""{USAGE}
 To get started:
 
     angmark create my_wrapper.py
     angmark run my_wrapper.py
 
-Use angmark command -h for the options of a command.
+Use angmark --help for all commands.
+"""
+HELP = f"""{USAGE}
+analysis commands:
+    json     print results as JSON
+    spectra  save benchmark spectra
+
+options:
+    -h, --help  show this help
+    --version   show the version
+
+Use angmark command --help for the options of a command.
 """
 HEADERS = {"chi2": "Δχ²", "setup": "setup", "run": "run", "finalize": "finalize"}
 THREADS = ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS", "VECLIB_MAXIMUM_THREADS",
@@ -177,39 +189,58 @@ def results_table(rows, repeat):
 
 
 def run(args):
-    """Run the benchmarks and print the results."""
+    """Run the benchmarks and print the results as a table."""
     names = select(args.benchmark)
     wrapper = load_wrapper(args.wrapper)
-    if args.json:
-        details = {"metadata": getattr(wrapper, "metadata", {}), "environment": environment()}
-        json.dumps(details)  # fail before the runs if the metadata cannot be written
-    output = {}
     rows = {name: [] for name in names}  # filled in as the benchmarks finish
     console = Console()
     with Live(results_table(rows, args.repeat), console=console, vertical_overflow="visible") as live:
         for name in names:
             rows[name] = ["[dim]running[/dim]"]
             live.update(results_table(rows, args.repeat), refresh=True)
-            results, ells, cl = measure(wrapper, name, args.repeat)
+            results, _, _ = measure(wrapper, name, args.repeat)
             rows[name] = [(mean_score if quantity == "chi2" else best_time)(results[quantity])
                           for quantity in HEADERS]
             live.update(results_table(rows, args.repeat), refresh=True)
-            output[f"ell_{name}"], output[name] = ells, cl
-            if args.json:
-                date = datetime.now(timezone.utc).isoformat(timespec="seconds")
-                line = {"wrapper": args.wrapper.name, "benchmark": name, "date": date, **results, **details}
-                with args.json.open("a", encoding="utf-8") as file:
-                    file.write(json.dumps(line) + "\n")
     if not console.is_terminal:
         console.print()  # final line break, which Live leaves out
-    if args.output:
-        np.savez_compressed(args.output, **output)
+
+
+def run_json(args):
+    """Run the benchmarks and print the results in JSON format."""
+    # anything else that is printed, also by compiled code, goes to stderr
+    sys.stdout.flush()
+    with os.fdopen(os.dup(1), "w", encoding="utf-8") as output:
+        os.dup2(2, 1)
+        names = select(args.benchmark)
+        wrapper = load_wrapper(args.wrapper)
+        details = {"metadata": getattr(wrapper, "metadata", {}), "environment": environment()}
+        json.dumps(details)  # fail before the runs if the metadata cannot be written
+        for name in names:
+            values, _, _ = measure(wrapper, name, args.repeat)
+            date = datetime.now(timezone.utc).isoformat(timespec="seconds")
+            line = {"wrapper": args.wrapper.name, "benchmark": name, "date": date, **values, **details}
+            print(json.dumps(line), file=output, flush=True)
+
+
+def run_spectra(args):
+    """Run the benchmarks once and save the spectra."""
+    if any(path.suffix != ".npz" for path in (args.output, args.save_ells) if path):
+        raise SystemExit("the names of the output files must end in .npz")
+    names = select(args.benchmark)
+    wrapper = load_wrapper(args.wrapper)
+    cls, ells = {}, {}
+    for name in names:
+        _, ells[name], cls[name] = measure(wrapper, name, 1)
+    np.savez_compressed(args.output, **cls)
+    if args.save_ells:
+        np.savez_compressed(args.save_ells, **ells)
 
 
 def main(argv=None):
     argv = sys.argv[1:] if argv is None else argv
     if not argv or argv[0] in ("-h", "--help"):
-        print(HELP, end="")
+        print(HELP if argv else INTRO, end="")
         return
     parser = argparse.ArgumentParser(prog="angmark", usage="angmark [-h] [--version] command ...")
     parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
@@ -219,15 +250,24 @@ def main(argv=None):
     create_parser.add_argument("wrapper", type=Path, help="name of the new file, e.g. my_wrapper.py")
     create_parser.set_defaults(command=create)
 
-    run_parser = commands.add_parser("run", description="Run the benchmarks with a wrapper.")
-    run_parser.add_argument("wrapper", type=Path, help="Python file made with angmark create")
-    run_parser.add_argument("benchmark", nargs="*",
-                            help="names of the benchmarks or suites to run (default: those with a star in angmark list)")
-    run_parser.add_argument("--repeat", type=int, default=5, help="number of runs (default: %(default)s)")
-    run_parser.add_argument("--json", type=Path,
-                            help="append the results of every run to this file, with one line for each benchmark")
-    run_parser.add_argument("--output", type=Path, help="save the spectra of the last run to this .npz file")
+    selection = "names of the benchmarks or suites to run (default: those with a star in angmark list)"
+
+    run_parser = commands.add_parser("run", description="Run the benchmarks and print a table of the results.")
     run_parser.set_defaults(command=run)
+    json_parser = commands.add_parser("json", description="Run the benchmarks and print the results of every run "
+                                      "in JSON format, with one line for each benchmark.")
+    json_parser.set_defaults(command=run_json)
+    for subparser in run_parser, json_parser:
+        subparser.add_argument("wrapper", type=Path, help="Python file made with angmark create")
+        subparser.add_argument("benchmark", nargs="*", help=selection)
+        subparser.add_argument("--repeat", type=int, default=5, help="number of runs (default: %(default)s)")
+
+    spectra_parser = commands.add_parser("spectra", description="Run the benchmarks once and save the spectra.")
+    spectra_parser.add_argument("wrapper", type=Path, help="Python file made with angmark create")
+    spectra_parser.add_argument("output", type=Path, metavar="spectra.npz", help="output file for the spectra")
+    spectra_parser.add_argument("benchmark", nargs="*", help=selection)
+    spectra_parser.add_argument("--save-ells", type=Path, metavar="ells.npz", help="output file for the multipoles")
+    spectra_parser.set_defaults(command=run_spectra)
 
     list_parser = commands.add_parser("list", description="List the benchmarks.")
     list_parser.set_defaults(command=show)
@@ -237,11 +277,12 @@ def main(argv=None):
                              help="names of the benchmarks or suites (default: those with a star in angmark list)")
     info_parser.set_defaults(command=info)
 
-    if argv[:1] == ["run"]:
+    runners = {"run": run_parser, "json": json_parser, "spectra": spectra_parser}
+    if argv[0] in runners:
         # allow options between the names, which subparsers do not support
-        args = run_parser.parse_intermixed_args(argv[1:])
-        if args.repeat < 1:
-            run_parser.error("--repeat must be at least 1")
+        args = runners[argv[0]].parse_intermixed_args(argv[1:])
+        if getattr(args, "repeat", 1) < 1:
+            runners[argv[0]].error("--repeat must be at least 1")
     else:
         args = parser.parse_args(argv)
     args.command(args)

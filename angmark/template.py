@@ -40,7 +40,7 @@ and each tracer has the attributes
 
 import numpy as np
 
-# Optional information about the code, which is copied to the output of --json.
+# Optional information about the code, which is copied to the output of angmark json.
 # The contents are not prescribed.
 metadata = {
     "name": "my code",

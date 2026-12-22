@@ -1,6 +1,8 @@
 """Tests of the command, with wrappers that return the reference spectra."""
 
 import json
+import re
+import subprocess
 import sys
 from types import ModuleType
 
@@ -9,7 +11,7 @@ import pytest
 
 from angmark import __version__
 from angmark.__main__ import best_time, load_wrapper, main, mean_score, measure
-from angmark.benchmarks import list_benchmarks, list_suites, load, n5k, n5kfix, select
+from angmark.benchmarks import list_benchmarks, list_suites, load, n5k, select
 
 NAMES = [name for suite in list_suites() for name in list_benchmarks(suite)]
 
@@ -70,8 +72,6 @@ class Shear(ThreeTimesTwoPoint):
 
 @pytest.mark.parametrize("width", ["full", "half", "quarter"])
 def test_n5k_multipoles(width):
-    with np.load(n5kfix.HERE / "reference.npz") as data:
-        np.testing.assert_array_equal(data[f"ell_n5kfix-{width}"], n5k.ELLS)
     for tag in "gg", "gs", "ss":
         original = np.load(n5k.DATA / f"tests/benchmarks_nl_{width}_cl{tag}.npz")
         np.testing.assert_array_equal(original["ls"], n5k.ELLS)
@@ -86,12 +86,15 @@ def test_n5k_scores(wrapper, width, chi2):
     assert results["chi2"] == pytest.approx([chi2], abs=1e-4)
 
 
-@pytest.mark.parametrize("args", [[], ["-h"], ["--help"]])
-def test_help(capsys, args):
+COMMON = ["create", "run", "list", "info"]
+
+
+@pytest.mark.parametrize("args, commands", [([], COMMON), (["-h"], [*COMMON, "json", "spectra"]),
+                                            (["--help"], [*COMMON, "json", "spectra"])])
+def test_help(capsys, args, commands):
     main(args)
     out = capsys.readouterr().out
-    assert "angmark create my_wrapper.py" in out
-    commands = [line.split()[0] for line in out.split("commands:")[1].split("To get")[0].strip().splitlines()]
+    assert re.findall(r"^    ([a-z]+)  ", out, re.MULTILINE) == commands
     for command in commands:
         with pytest.raises(SystemExit) as error:
             main([command, "-h"])
@@ -173,15 +176,25 @@ def finalize(state, result):
     assert max(results["finalize"]) < .01
 
 
-def test_command(wrapper, tmp_path, capsys):
-    output = tmp_path / "out.npz"
-    main(["run", wrapper(), "--repeat", "2", "--output", str(output)])
+def test_run(wrapper, capsys):
+    main(["run", wrapper(), "--repeat", "2"])
     out = capsys.readouterr().out
-    default = select([])
-    assert [name for name in NAMES if name in out] == default
+    assert [name for name in NAMES if name in out] == select([])
+
+
+def test_spectra(wrapper, tmp_path):
+    output, ells = tmp_path / "out.npz", tmp_path / "ells.npz"
+    main(["spectra", wrapper(), str(output), "n5k-half"])
+    assert not ells.exists()
+    main(["spectra", wrapper(), str(output), "n5k-half", "--save-ells", str(ells), "n5kfix-half"])
     with np.load(output) as data:
-        for name in default:
-            assert data[name].shape == load(name).reference().shape
+        assert list(data) == ["n5k-half", "n5kfix-half"]
+        np.testing.assert_array_equal(data["n5kfix-half"], load("n5kfix-half").reference())
+    with np.load(ells) as data:
+        assert list(data) == ["n5k-half", "n5kfix-half"]
+        np.testing.assert_array_equal(data["n5kfix-half"], n5k.ELLS)
+    with pytest.raises(SystemExit, match="npz"):  # the name of the file is missing
+        main(["spectra", wrapper(), "n5k"])
 
 
 @pytest.mark.parametrize("args", [["n5k-full", "n5k-half", "--repeat", "1"],
@@ -203,13 +216,19 @@ def test_progress(wrapper, capsys, monkeypatch):
 
 
 def test_json(wrapper, tmp_path):
-    path, file = wrapper(), tmp_path / "out.jsonl"
+    path = wrapper()
     with open(path, "a") as f:
-        f.write("metadata = {'name': 'test', 'poles': 30}\n")
-    for _ in range(2):  # the second call appends
-        main(["run", path, "--repeat", "3", "--json", str(file), "n5k-half", "n5kfix-half"])
-    lines = [json.loads(line) for line in file.read_text().splitlines()]
-    assert [line["benchmark"] for line in lines] == ["n5k-half", "n5kfix-half"] * 2
+        f.write("""
+import os
+metadata = {'name': 'test', 'poles': 30}
+print("message")
+os.system("echo message")  # like a compiled code
+""")
+    command = [sys.executable, "-m", "angmark", "json", path, "n5k-half", "--repeat", "3", "n5kfix-half"]
+    done = subprocess.run(command, capture_output=True, text=True, check=True)
+    assert done.stderr.split() == ["message", "message"]
+    lines = [json.loads(line) for line in done.stdout.splitlines()]
+    assert [line["benchmark"] for line in lines] == ["n5k-half", "n5kfix-half"]
     for line in lines:
         assert line["wrapper"] == "my_wrapper.py"
         assert line["metadata"] == {"name": "test", "poles": 30}

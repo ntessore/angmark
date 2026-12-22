@@ -40,7 +40,7 @@ It is shown by `angmark info`, and should therefore be short and without formula
 The reference spectra can be computed from the inputs by direct quadrature, which requires Numba and SciPy (`pip install -e '.[reference]'`):
 
 ```sh
-python -m angmark.reference output.npz name
+python -m angmark.reference spectra.npz name
 ```
 
 The choices that this calculation makes about the inputs are listed in `angmark/reference.py`.

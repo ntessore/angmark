@@ -289,23 +289,24 @@ def spectra(problems, ells, factor_x=1., factor_k=1., k_dense=2., dy=.05):
 def main():
     parser = argparse.ArgumentParser(prog="python -m angmark.reference", description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("output", type=Path, help="output .npz file")
+    parser.add_argument("output", type=Path, metavar="spectra.npz", help="output file for the spectra")
     parser.add_argument("benchmark", nargs="+", help="names of the benchmarks or suites")
+    parser.add_argument("--save-ells", type=Path, metavar="ells.npz", help="output file for the multipoles")
     parser.add_argument("--ells", type=int, nargs="+", help="multipoles (default: all of the benchmark)")
     parser.add_argument("--factor-x", type=float, default=1., help="factor for the number of points in distance")
     parser.add_argument("--factor-k", type=float, default=1., help="factor for the number of points in ln k")
     parser.add_argument("--k-dense", type=float, default=2., help="resolve oscillations up to this k in 1/Mpc")
     parser.add_argument("--dy", type=float, default=.05, help="step of the Bessel function table")
     args = parser.parse_args()
+    if any(path.suffix != ".npz" for path in (args.output, args.save_ells) if path):
+        parser.error("the names of the output files must end in .npz")
     names = select(args.benchmark)
     problems = [load(name).problem() for name in names]
     ells = args.ells or problems[0].ells.tolist()
     result = spectra(problems, ells, args.factor_x, args.factor_k, args.k_dense, args.dy)
-    data = {}
-    for name, cl in zip(names, result):
-        data[f"ell_{name}"] = np.array(ells)
-        data[name] = cl
-    np.savez_compressed(args.output, **data)
+    np.savez_compressed(args.output, **dict(zip(names, result)))
+    if args.save_ells:
+        np.savez_compressed(args.save_ells, **{name: np.array(ells) for name in names})
 
 
 if __name__ == "__main__":
