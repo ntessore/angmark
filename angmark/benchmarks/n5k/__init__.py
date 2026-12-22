@@ -3,7 +3,6 @@
 from pathlib import Path
 
 import numpy as np
-from scipy.integrate import simpson
 
 from ...problem import Problem, Target, Tracer, gaussian_chi2
 
@@ -52,12 +51,17 @@ def original(width):
     return cl
 
 
+def integrate(y, x):
+    """Trapezoidal rule for every column of y."""
+    return np.diff(x) @ (y[1:] + y[:-1]) / 2
+
+
 def target(cl, width):
     """The given reference spectra, with the N5K covariance."""
     # 40 lenses and 27 sources per square arcmin, ellipticity scatter 0.28
     dndz = np.load(DATA / f"input/dNdzs_{width}width.npz")
-    density_cl = simpson(dndz["dNdz_cl"], x=dndz["z_cl"], axis=0)
-    density_sh = simpson(dndz["dNdz_sh"], x=dndz["z_sh"], axis=0)
+    density_cl = integrate(dndz["dNdz_cl"], dndz["z_cl"])
+    density_sh = integrate(dndz["dNdz_sh"], dndz["z_sh"])
     density_cl *= 40 / density_cl.sum()
     density_sh *= 27 / density_sh.sum()
     noise = np.diag(np.r_[1 / density_cl, .28**2 / density_sh] / (180 * 60 / np.pi)**2)

@@ -20,7 +20,7 @@ Every benchmark has at least one case.
 
 Other modules in the package, such as a script that creates the data, need a name with a leading underscore.
 
-The reference spectra can be computed from the inputs by direct quadrature, which requires Numba (`pip install -e '.[reference]'`):
+The reference spectra can be computed from the inputs by direct quadrature, which requires Numba and SciPy (`pip install -e '.[reference]'`):
 
 ```sh
 python -m angmark.reference output.npz name-of-benchmark

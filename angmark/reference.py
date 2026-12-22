@@ -1,7 +1,7 @@
 """Compute reference spectra for benchmarks by direct quadrature.
 
 Every integral is computed with Gauss-Legendre rules between the knots of the
-splines which represent the inputs. Requires Numba.
+splines which represent the inputs. Requires Numba and SciPy.
 
 The tables of a benchmark do not specify the inputs between and beyond their
 samples. The calculation makes the following choices:

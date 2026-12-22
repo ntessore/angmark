@@ -10,10 +10,10 @@ readme = "README.md"
 license = "MIT AND BSD-3-Clause"
 license-files = ["LICENSE", "angmark/benchmarks/*/data/LICENSE"]
 requires-python = ">=3.10"
-dependencies = ["numpy>=1.24", "rich", "scipy"]
+dependencies = ["numpy>=1.24", "rich"]
 
 [project.optional-dependencies]
-reference = ["numba"]
+reference = ["numba", "scipy"]
 test = ["pytest"]
 
 [project.urls]
