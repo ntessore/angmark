@@ -6,7 +6,7 @@ They are intended in particular for calculations without the Limber approximatio
 Each benchmark consists of tabulated inputs, reference spectra, and a description of how the reference was computed.
 The repository does not contain the codes themselves.
 
-The available benchmarks are shown by `angmark list`, and described in [`angmark/benchmarks`](https://github.com/ntessore/angmark/tree/main/angmark/benchmarks).
+The available benchmarks are shown by `angmark list`, and explained by `angmark info`.
 
 ## Usage
 
