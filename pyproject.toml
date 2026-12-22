@@ -1,0 +1,29 @@
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[project]
+name = "angmark"
+dynamic = ["version"]
+description = "Benchmark codes for angular power spectra"
+readme = "README.md"
+license = "MIT AND BSD-3-Clause"
+license-files = ["LICENSE", "angmark/benchmarks/*/data/LICENSE"]
+requires-python = ">=3.10"
+dependencies = ["numpy>=1.24", "rich", "scipy"]
+
+[project.optional-dependencies]
+reference = ["numba"]
+test = ["pytest"]
+
+[project.urls]
+Repository = "https://github.com/ntessore/angmark"
+
+[project.scripts]
+angmark = "angmark.__main__:main"
+
+[tool.hatch.version]
+path = "angmark/__init__.py"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

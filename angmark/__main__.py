@@ -1,0 +1,237 @@
+"""Benchmark codes for angular power spectra."""
+
+import argparse
+import importlib.util
+import json
+import os
+import platform
+import subprocess
+import sys
+from datetime import datetime, timezone
+from importlib.resources import files
+from pathlib import Path
+from time import perf_counter
+
+import numpy as np
+from rich import box
+from rich.console import Console
+from rich.live import Live
+from rich.markdown import Markdown
+from rich.table import Table
+
+from . import __version__
+from .benchmarks import list_benchmarks, list_cases, load, select_cases
+
+HELP = f"""usage: angmark [-h] command ...
+
+{__doc__}
+
+commands:
+    create  create a wrapper
+    run     run the benchmarks with a wrapper
+    list    list the benchmarks
+    info    explain the benchmarks, and what to cite
+
+To get started:
+
+    angmark create my_wrapper.py
+    angmark run my_wrapper.py
+
+Use angmark command -h for the options of a command.
+"""
+HEADERS = {"chi2": "Δχ²", "setup": "setup", "run": "run", "finalize": "finalize"}
+THREADS = ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS", "VECLIB_MAXIMUM_THREADS",
+           "NUMBA_NUM_THREADS")
+
+
+def load_wrapper(path):
+    """Import a wrapper, which defines setup() and run()."""
+    path = Path(path).resolve()
+    if not path.is_file():
+        raise SystemExit(f"{path.name} does not exist, use angmark create to make it")
+    sys.path.append(str(path.parent))
+    spec = importlib.util.spec_from_file_location(path.stem, path)
+    wrapper = importlib.util.module_from_spec(spec)
+    sys.modules.setdefault(path.stem, wrapper)
+    spec.loader.exec_module(wrapper)
+    for name in ("setup", "run"):
+        if not callable(getattr(wrapper, name, None)):
+            raise SystemExit(f"{path.name} does not define {name}()")
+    if not hasattr(wrapper, "finalize"):
+        wrapper.finalize = lambda state, result: np.asarray(result)
+    return wrapper
+
+
+def measure(wrapper, benchmark, repeat):
+    """Run a wrapped code repeatedly.
+
+    Returns the times and scores as {quantity: values}, and the last spectra.
+    """
+    problem, target = benchmark.problem(), benchmark.target()
+    start = perf_counter()
+    state = wrapper.setup(problem)
+    results = {"chi2": [], "setup": [perf_counter() - start], "run": [], "finalize": []}
+
+    for _ in range(repeat):
+        start = perf_counter()
+        result = wrapper.run(state, problem)
+        stop = perf_counter()
+        cl = wrapper.finalize(state, result)
+        results["finalize"].append(perf_counter() - stop)
+        results["run"].append(stop - start)
+
+        cl = np.asarray(cl)
+        if cl.shape != target.cl.shape:
+            raise SystemExit(f"wrapper returned shape {cl.shape}, expected {target.cl.shape}")
+        results["chi2"].append(float(target.chi2(cl - target.cl)))
+    return results, problem.ells, cl
+
+
+def best_time(values):
+    """Shortest time with its unit."""
+    best = min(values)
+    units = ((1, "s"), (1e-3, "ms"), (1e-6, "µs"), (1e-9, "ns"))
+    scale, unit = next((u for u in units if best >= .9995 * u[0]), units[-1])
+    return f"{best / scale:.3g}\N{NO-BREAK SPACE}{unit}"
+
+
+def mean_score(values):
+    """Mean, followed by minimum and maximum if they differ from it."""
+    lo, mid, hi = (f"{value:.3g}" for value in (min(values), np.mean(values), max(values)))
+    return mid + (f" ({lo}–{hi})" if lo != hi else "")
+
+
+def cpu():
+    """Name of the processor, as far as it can be found."""
+    try:
+        if platform.system() == "Darwin":
+            return subprocess.run(["sysctl", "-n", "machdep.cpu.brand_string"],
+                                  capture_output=True, text=True, check=True).stdout.strip()
+        for line in Path("/proc/cpuinfo").read_text().splitlines():
+            if line.startswith("model name"):
+                return line.split(":", 1)[1].strip()
+    except (OSError, subprocess.CalledProcessError):
+        pass
+    return platform.processor() or platform.machine()
+
+
+def environment():
+    """Software and hardware, without anything that identifies the user."""
+    return {
+        "angmark": __version__,
+        "python": platform.python_version(),
+        "numpy": np.__version__,
+        "system": f"{platform.system()} {platform.machine()}",
+        "cpu": cpu(),
+        "threads": {name: os.environ[name] for name in THREADS if name in os.environ},
+    }
+
+
+def create(args):
+    """Create a wrapper from the template."""
+    if args.wrapper.suffix != ".py":
+        raise SystemExit("the name of the wrapper must end in .py")
+    template = (Path(__file__).parent / "template.py").read_text(encoding="utf-8")
+    try:
+        with args.wrapper.open("x", encoding="utf-8") as file:
+            file.write(template)
+    except FileExistsError:
+        raise SystemExit(f"{args.wrapper} already exists") from None
+    print(f"Created {args.wrapper}, which describes how to call your code. To run the benchmarks:\n\n"
+          f"    angmark run {args.wrapper}\n")
+
+
+def show(args):
+    """List the benchmarks."""
+    table = Table("", "benchmark", "description", "cases", box=box.HORIZONTALS, caption_justify="left",
+                  caption="* runs by default")
+    for name in list_benchmarks():
+        benchmark = load(name)
+        table.add_row("*" if benchmark.DEFAULT else "", name, benchmark.DESCRIPTION, "\n".join(list_cases(name)))
+    print("Use angmark info with the name of a benchmark for details.\n")
+    Console().print(table)
+
+
+def info(args):
+    """Print the READMEs of the benchmarks."""
+    names = dict.fromkeys(name.partition("-")[0] for name in select_cases(args.benchmark))
+    console = Console()
+    for name in names:
+        text = files(load(name)).joinpath("README.md").read_text(encoding="utf-8")
+        console.print(Markdown(text))
+
+
+def run(args):
+    """Run the benchmarks and print the results."""
+    names = select_cases(args.benchmark)
+    wrapper = load_wrapper(args.wrapper)
+    if args.json:
+        details = {"metadata": getattr(wrapper, "metadata", {}), "environment": environment()}
+        json.dumps(details)  # fail before the runs if the metadata cannot be written
+    output = {}
+    runs = "1 run" if args.repeat == 1 else f"{args.repeat} runs"
+    table = Table("benchmark", *HEADERS.values(), box=box.HORIZONTALS, caption_justify="left",
+                  caption=f"Best time of {runs}, after a single setup.")
+    table.columns[0].no_wrap = True
+    for column in table.columns[1:]:
+        column.overflow = "fold"
+    console = Console()
+    with Live(table, console=console, vertical_overflow="visible"):
+        for name in names:
+            results, ells, cl = measure(wrapper, load(name), args.repeat)
+            table.add_row(name, *((mean_score if quantity == "chi2" else best_time)(results[quantity])
+                                  for quantity in HEADERS))
+            output[f"ell_{name}"], output[name] = ells, cl
+            if args.json:
+                date = datetime.now(timezone.utc).isoformat(timespec="seconds")
+                line = {"wrapper": args.wrapper.name, "benchmark": name, "date": date, **results, **details}
+                with args.json.open("a", encoding="utf-8") as file:
+                    file.write(json.dumps(line) + "\n")
+    if not console.is_terminal:
+        console.print()  # final line break, which Live leaves out
+    if args.output:
+        np.savez_compressed(args.output, **output)
+
+
+def main(argv=None):
+    argv = sys.argv[1:] if argv is None else argv
+    if not argv or argv[0] in ("-h", "--help"):
+        print(HELP, end="")
+        return
+    parser = argparse.ArgumentParser(prog="angmark", usage="angmark [-h] command ...")
+    commands = parser.add_subparsers(metavar="command", prog="angmark")
+
+    create_parser = commands.add_parser("create", description="Create a wrapper.")
+    create_parser.add_argument("wrapper", type=Path, help="name of the new file, e.g. my_wrapper.py")
+    create_parser.set_defaults(command=create)
+
+    run_parser = commands.add_parser("run", description="Run the benchmarks with a wrapper.")
+    run_parser.add_argument("wrapper", type=Path, help="Python file made with angmark create")
+    run_parser.add_argument("benchmark", nargs="*",
+                            help="names of the benchmarks to run (default: those with a star in angmark list)")
+    run_parser.add_argument("--repeat", type=int, default=5, help="number of runs (default: %(default)s)")
+    run_parser.add_argument("--json", type=Path,
+                            help="append the results of every run to this file, with one line for each benchmark")
+    run_parser.add_argument("--output", type=Path, help="save the spectra of the last run to this .npz file")
+    run_parser.set_defaults(command=run)
+
+    list_parser = commands.add_parser("list", description="List the benchmarks.")
+    list_parser.set_defaults(command=show)
+
+    info_parser = commands.add_parser("info", description="Explain the benchmarks, and what to cite.")
+    info_parser.add_argument("benchmark", nargs="*",
+                             help="names of the benchmarks (default: those with a star in angmark list)")
+    info_parser.set_defaults(command=info)
+
+    if argv[:1] == ["run"]:
+        # allow options between the names, which subparsers do not support
+        args = run_parser.parse_intermixed_args(argv[1:])
+        if args.repeat < 1:
+            run_parser.error("--repeat must be at least 1")
+    else:
+        args = parser.parse_args(argv)
+    args.command(args)
+
+
+if __name__ == "__main__":
+    main()
