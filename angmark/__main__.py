@@ -22,7 +22,7 @@ from rich.table import Table
 from . import __version__
 from .benchmarks import list_benchmarks, list_cases, load, select_cases
 
-HELP = f"""usage: angmark [-h] command ...
+HELP = f"""usage: angmark [-h] [--version] command ...
 
 {__doc__}
 
@@ -198,7 +198,8 @@ def main(argv=None):
     if not argv or argv[0] in ("-h", "--help"):
         print(HELP, end="")
         return
-    parser = argparse.ArgumentParser(prog="angmark", usage="angmark [-h] command ...")
+    parser = argparse.ArgumentParser(prog="angmark", usage="angmark [-h] [--version] command ...")
+    parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     commands = parser.add_subparsers(metavar="command", prog="angmark")
 
     create_parser = commands.add_parser("create", description="Create a wrapper.")

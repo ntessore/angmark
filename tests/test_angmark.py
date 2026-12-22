@@ -5,6 +5,7 @@ import json
 import numpy as np
 import pytest
 
+from angmark import __version__
 from angmark.__main__ import best_time, load_wrapper, main, mean_score, measure
 from angmark.benchmarks import list_benchmarks, list_cases, list_modules, load, n5k, n5kfix, select_cases
 
@@ -70,6 +71,13 @@ def test_help(capsys, args):
         with pytest.raises(SystemExit) as error:
             main([command, "-h"])
         assert error.value.code == 0
+
+
+def test_version(capsys):
+    with pytest.raises(SystemExit) as stop:
+        main(["--version"])
+    assert stop.value.code == 0
+    assert capsys.readouterr().out == f"angmark {__version__}\n"
 
 
 def test_list(capsys, monkeypatch):
