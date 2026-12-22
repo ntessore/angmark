@@ -173,6 +173,16 @@ def test_subset(wrapper, capsys, args):
     main(["run", wrapper(), *args])
     out = capsys.readouterr().out
     assert [name for name in CASES if name in out] == ["n5k-full", "n5k-half"]
+    assert "running" not in out  # only the final table is written to a file
+
+
+def test_progress(wrapper, capsys, monkeypatch):
+    monkeypatch.setenv("FORCE_COLOR", "1")  # draw the table as in a terminal
+    monkeypatch.setenv("TERM", "xterm")
+    main(["run", wrapper(), "--repeat", "1", "n5k-full", "n5k-half"])
+    out = capsys.readouterr().out
+    assert out.index("n5k-half") < out.index("running")  # all names are shown from the start
+    assert "running" not in out[out.rindex("n5k-full"):]
 
 
 def test_json(wrapper, tmp_path):

@@ -161,6 +161,19 @@ def info(args):
         console.print(Markdown(text))
 
 
+def results_table(rows, repeat):
+    """Table of the results, with rows given as {name: cells}."""
+    runs = "1 run" if repeat == 1 else f"{repeat} runs"
+    table = Table("benchmark", *HEADERS.values(), box=box.HORIZONTALS, caption_justify="left",
+                  caption=f"Best time of {runs}, after a single setup.")
+    table.columns[0].no_wrap = True
+    for column in table.columns[1:]:
+        column.overflow = "fold"
+    for name, cells in rows.items():
+        table.add_row(name, *cells)
+    return table
+
+
 def run(args):
     """Run the benchmarks and print the results."""
     names = select_cases(args.benchmark)
@@ -169,18 +182,16 @@ def run(args):
         details = {"metadata": getattr(wrapper, "metadata", {}), "environment": environment()}
         json.dumps(details)  # fail before the runs if the metadata cannot be written
     output = {}
-    runs = "1 run" if args.repeat == 1 else f"{args.repeat} runs"
-    table = Table("benchmark", *HEADERS.values(), box=box.HORIZONTALS, caption_justify="left",
-                  caption=f"Best time of {runs}, after a single setup.")
-    table.columns[0].no_wrap = True
-    for column in table.columns[1:]:
-        column.overflow = "fold"
+    rows = {name: [] for name in names}  # filled in as the benchmarks finish
     console = Console()
-    with Live(table, console=console, vertical_overflow="visible"):
+    with Live(results_table(rows, args.repeat), console=console, vertical_overflow="visible") as live:
         for name in names:
+            rows[name] = ["[dim]running[/dim]"]
+            live.update(results_table(rows, args.repeat), refresh=True)
             results, ells, cl = measure(wrapper, load(name), args.repeat)
-            table.add_row(name, *((mean_score if quantity == "chi2" else best_time)(results[quantity])
-                                  for quantity in HEADERS))
+            rows[name] = [(mean_score if quantity == "chi2" else best_time)(results[quantity])
+                          for quantity in HEADERS]
+            live.update(results_table(rows, args.repeat), refresh=True)
             output[f"ell_{name}"], output[name] = ells, cl
             if args.json:
                 date = datetime.now(timezone.utc).isoformat(timespec="seconds")
