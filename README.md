@@ -31,15 +31,15 @@ angmark run my_wrapper.py
 
 This runs all benchmarks that are marked with a star by `angmark list`.
 The original N5K spectra are not among them, since the recomputed spectra have the same inputs and are more accurate.
-Other benchmarks are selected by giving one or more names after the wrapper.
-The name of a benchmark runs all of its cases, and the name of a case only this one:
+Related benchmarks form a suite, such as `n5k-full`, `n5k-half` and `n5k-quarter` in the suite `n5k`.
+Other benchmarks are selected by giving one or more names of benchmarks or suites after the wrapper:
 
 ```sh
 angmark run my_wrapper.py n5k n5kfix-full
 ```
 
-For each case, the code is set up once and run several times, as set by `--repeat`.
-The command prints one line for each case, with the following quantities:
+For each benchmark, the code is set up once and run several times, as set by `--repeat`.
+The command prints one line for each benchmark, with the following quantities:
 
 - The $\Delta\chi^2$ between the computed spectra and the reference, for the covariance described by each benchmark. This is the mean over the runs. The minimum and maximum are given in parentheses if they differ.
 - The wall-clock time of each function of the wrapper. This is the shortest time of all runs, which generally excludes compilation in the first run.
@@ -48,20 +48,20 @@ The number of threads is not controlled by the benchmark, and should be stated w
 
 There are two options to save the results:
 
-- `--json=results.jsonl` appends one line in JSON format for each case. The line contains the values of every run, with times in seconds, together with the software versions, the processor, and the environment variables for the number of threads. The results of several codes can be collected in the same file.
+- `--json=results.jsonl` appends one line in JSON format for each benchmark. The line contains the values of every run, with times in seconds, together with the software versions, the processor, and the environment variables for the number of threads. The results of several codes can be collected in the same file.
 - `--output=spectra.npz` saves the spectra of the last run.
 
 ## Information about the benchmarks
 
-The following command explains a benchmark and its reference spectra:
+The following command explains the benchmarks of a suite and their reference spectra:
 
 ```sh
 angmark info n5kfix
 ```
 
-It also shows the origin of the data, and the publications behind the benchmark.
-Please cite these publications if you use the benchmark.
-Without a name, the command explains all benchmarks that are run by default.
+It also shows the origin of the data, and the publications behind the benchmarks.
+Please cite these publications if you use the benchmarks.
+Without a name, the command explains the benchmarks that are run by default.
 
 ## Wrapping a code
 
@@ -106,4 +106,4 @@ The steps are described in [CONTRIBUTING.md](https://github.com/ntessore/angmark
 ## Licence
 
 The code and the recomputed spectra are distributed under the MIT licence in `LICENSE`.
-The licence of the data is given in the description of each benchmark.
+The licence of the data is given in the description of each suite.

@@ -1,7 +1,7 @@
 # N5K challenge, original spectra
 
-This benchmark has the inputs, covariance and spectra of the N5K challenge, for the nonlinear power spectrum.
-The cases `full`, `half` and `quarter` are the three widths of the redshift bins.
+These benchmarks have the inputs, covariance and spectra of the N5K challenge, for the nonlinear power spectrum.
+The benchmarks `n5k-full`, `n5k-half` and `n5k-quarter` are for the three widths of the redshift bins.
 
 The original spectra have two known errors:
 
@@ -10,13 +10,13 @@ The original spectra have two known errors:
 
 An accurate code is therefore expected to have the following scores:
 
-| Case | Δχ² |
+| Benchmark | Δχ² |
 | --- | --- |
 | `n5k-full` | 0.58 |
 | `n5k-half` | 0.71 |
 | `n5k-quarter` | 0.87 |
 
-The `n5kfix` benchmark has the same inputs, and recomputed spectra without these errors.
+The `n5kfix` suite has the same inputs, and recomputed spectra without these errors.
 
 ## Data
 

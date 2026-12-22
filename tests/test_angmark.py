@@ -1,21 +1,23 @@
 """Tests of the command, with wrappers that return the reference spectra."""
 
 import json
+import sys
+from types import ModuleType
 
 import numpy as np
 import pytest
 
 from angmark import __version__
 from angmark.__main__ import best_time, load_wrapper, main, mean_score, measure
-from angmark.benchmarks import list_benchmarks, list_cases, list_modules, load, n5k, n5kfix, select_cases
+from angmark.benchmarks import list_benchmarks, list_suites, load, n5k, n5kfix, select
 
-CASES = [case for name in list_benchmarks() for case in list_cases(name)]
+NAMES = [name for suite in list_suites() for name in list_benchmarks(suite)]
 
 WRAPPER = """
 from angmark.benchmarks import load
 
 def setup(problem):
-    return load(problem.name.replace("n5k-", "n5kfix-")).target().cl
+    return load(problem.name.replace("n5k-", "n5kfix-")).reference()
 
 def run(state, problem):
     return {result}
@@ -31,16 +33,39 @@ def wrapper(tmp_path):
     return write
 
 
-@pytest.mark.parametrize("name", CASES)
+@pytest.mark.parametrize("name", NAMES)
 def test_benchmark(name):
-    problem, target = load(name).problem(), load(name).target()
+    benchmark = load(name)
+    problem, reference = benchmark.problem(), benchmark.reference()
     n = len(problem.tracers)
-    assert problem.name == name
     assert problem.pk.shape == (len(problem.z), len(problem.k))
-    assert target.chi2(np.zeros_like(target.cl)) == 0
-    assert target.chi2(1e-3 * target.cl) > 0
-    assert target.cl.shape == (len(problem.ells), n, n)
-    np.testing.assert_allclose(target.cl, target.cl.transpose(0, 2, 1), rtol=0, atol=1e-16)
+    assert benchmark.loglike(reference) > benchmark.loglike(1.001 * reference)
+    assert reference.shape == (len(problem.ells), n, n)
+    np.testing.assert_allclose(reference, reference.transpose(0, 2, 1), rtol=0, atol=1e-16)
+
+
+def test_list_benchmarks(monkeypatch):
+    suite = ModuleType("angmark.benchmarks.suite")
+    monkeypatch.setitem(sys.modules, suite.__name__, suite)
+    exec("""
+from angmark import Benchmark
+from angmark.benchmarks.n5k import Half
+
+class _Base(Benchmark):
+    default = False
+
+class ThreeTimesTwoPoint(_Base, name="3x2pt"):
+    pass
+
+class Shear(ThreeTimesTwoPoint):
+    pass
+""", vars(suite))
+    assert list_benchmarks("suite") == {"suite-3x2pt": suite.ThreeTimesTwoPoint, "suite-shear": suite.Shear}
+    with pytest.raises(TypeError, match="abstract.*problem"):
+        load("suite-3x2pt")
+    exec("class SHEAR(_Base): pass", vars(suite))
+    with pytest.raises(ValueError, match="suite-shear"):
+        list_benchmarks("suite")
 
 
 @pytest.mark.parametrize("width", ["full", "half", "quarter"])
@@ -55,9 +80,9 @@ def test_n5k_multipoles(width):
 @pytest.mark.parametrize("width, chi2", [("full", .5797), ("half", .7144), ("quarter", .8677)])
 def test_n5k_scores(wrapper, width, chi2):
     loaded = load_wrapper(wrapper())
-    results, _, _ = measure(loaded, load(f"n5kfix-{width}"), 1)
+    results, _, _ = measure(loaded, f"n5kfix-{width}", 1)
     assert results["chi2"] == [0]
-    results, _, _ = measure(loaded, load(f"n5k-{width}"), 1)
+    results, _, _ = measure(loaded, f"n5k-{width}", 1)
     assert results["chi2"] == pytest.approx([chi2], abs=1e-4)
 
 
@@ -82,28 +107,20 @@ def test_version(capsys):
 
 def test_list(capsys, monkeypatch):
     monkeypatch.setenv("COLUMNS", "100")
-    assert list_benchmarks() == ["n5k", "n5kfix"]
-    assert list_cases("n5k") == ["n5k-full", "n5k-half", "n5k-quarter"]
+    assert list_suites() == ["n5k", "n5kfix"]
+    assert list(list_benchmarks("n5k")) == ["n5k-full", "n5k-half", "n5k-quarter"]
     main(["list"])
     out = capsys.readouterr().out
     lines = [line.split() for line in out.splitlines()]
     assert "angmark info" in out.splitlines()[0]
-    assert next(line for line in lines if "n5k" in line)[0] == "n5k"
-    assert next(line for line in lines if "n5kfix" in line)[:2] == ["*", "n5kfix"]
-    assert all(name in out.split() for name in CASES)
-    assert all(load(name).DESCRIPTION in out for name in list_benchmarks())
-
-
-def test_list_modules(tmp_path):
-    for name in "half.py", "1x2pt.py", "_make_data.py", "__init__.py", "README.md":
-        (tmp_path / name).touch()
-    (tmp_path / "data").mkdir()
-    assert list_modules(tmp_path) == ["1x2pt", "half"]
+    assert [line[1] for line in lines if line[:1] == ["*"]] == [*select([]), "runs"]  # and the caption
+    assert [line[0] for line in lines if line and line[0] in NAMES] == ["n5k-full", "n5k-half", "n5k-quarter"]
+    assert "N5K, half-width bins, recomputed spectra" in next(line for line in out.splitlines() if "fix-half" in line)
 
 
 def test_info(capsys):
     texts = {}
-    for name in list_benchmarks():
+    for name in list_suites():
         main(["info", name])
         texts[name] = capsys.readouterr().out
         assert "Citation" in texts[name]
@@ -112,32 +129,32 @@ def test_info(capsys):
     assert capsys.readouterr().out == texts["n5kfix"]
     main(["info"])
     out = capsys.readouterr().out
-    assert [name for name in texts if texts[name] in out] == [name for name in texts if load(name).DEFAULT]
+    assert [name for name in texts if texts[name] in out] == ["n5kfix"]
 
 
-@pytest.mark.parametrize("names, cases", [
-    ([], select_cases([name for name in list_benchmarks() if load(name).DEFAULT])),
+@pytest.mark.parametrize("names, selected", [
+    ([], ["n5kfix-full", "n5kfix-half", "n5kfix-quarter"]),
     (["n5k"], ["n5k-full", "n5k-half", "n5k-quarter"]),
     (["n5kfix-half", "n5k-full"], ["n5kfix-half", "n5k-full"]),
     (["n5k-half", "n5k"], ["n5k-half", "n5k-full", "n5k-quarter"])])
-def test_select_cases(names, cases):
-    assert select_cases(names) == cases
+def test_select(names, selected):
+    assert select(names) == selected
 
 
 @pytest.mark.parametrize("name", ["n5", "n5k-", "n5k-ful", "n5k-data", "-full", ""])
 def test_unknown_benchmark(name):
     with pytest.raises(SystemExit, match=f"unknown benchmark {name}, "):
-        select_cases([name])
+        select([name])
 
 
 def test_repeat(tmp_path):
     path = tmp_path / "my_wrapper.py"
     path.write_text("""
 import time
-from angmark.benchmarks import n5kfix
+from angmark.benchmarks import load
 
 def setup(problem):
-    return {"runs": 0, "cl": n5kfix.recomputed("half")}
+    return {"runs": 0, "cl": load("n5kfix-half").reference()}
 
 def run(state, problem):
     state["runs"] += 1
@@ -148,7 +165,7 @@ def finalize(state, result):
     assert state["runs"] > 0
     return result[0]
 """)
-    results, _, _ = measure(load_wrapper(path), load("n5kfix-half"), 3)
+    results, _, _ = measure(load_wrapper(path), "n5kfix-half", 3)
     chi2 = np.array(results["chi2"])  # grows as the square of the difference
     assert chi2 / chi2[0] == pytest.approx([1, 4, 9])
     assert results["run"] == pytest.approx([.05, .1, .15], abs=.03)
@@ -160,11 +177,11 @@ def test_command(wrapper, tmp_path, capsys):
     output = tmp_path / "out.npz"
     main(["run", wrapper(), "--repeat", "2", "--output", str(output)])
     out = capsys.readouterr().out
-    default = select_cases([])
-    assert [name for name in CASES if name in out] == default
+    default = select([])
+    assert [name for name in NAMES if name in out] == default
     with np.load(output) as data:
         for name in default:
-            assert data[name].shape == load(name).target().cl.shape
+            assert data[name].shape == load(name).reference().shape
 
 
 @pytest.mark.parametrize("args", [["n5k-full", "n5k-half", "--repeat", "1"],
@@ -172,7 +189,7 @@ def test_command(wrapper, tmp_path, capsys):
 def test_subset(wrapper, capsys, args):
     main(["run", wrapper(), *args])
     out = capsys.readouterr().out
-    assert [name for name in CASES if name in out] == ["n5k-full", "n5k-half"]
+    assert [name for name in NAMES if name in out] == ["n5k-full", "n5k-half"]
     assert "running" not in out  # only the final table is written to a file
 
 

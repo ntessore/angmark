@@ -8,7 +8,6 @@ import platform
 import subprocess
 import sys
 from datetime import datetime, timezone
-from importlib.resources import files
 from pathlib import Path
 from time import perf_counter
 
@@ -19,8 +18,8 @@ from rich.live import Live
 from rich.markdown import Markdown
 from rich.table import Table
 
-from . import __version__
-from .benchmarks import list_benchmarks, list_cases, load, select_cases
+from . import __version__, benchmarks
+from .benchmarks import list_benchmarks, list_suites, load, select
 
 HELP = f"""usage: angmark [-h] [--version] command ...
 
@@ -62,12 +61,14 @@ def load_wrapper(path):
     return wrapper
 
 
-def measure(wrapper, benchmark, repeat):
-    """Run a wrapped code repeatedly.
+def measure(wrapper, name, repeat):
+    """Run a wrapped code repeatedly for the benchmark with the given name.
 
     Returns the times and scores as {quantity: values}, and the last spectra.
     """
-    problem, target = benchmark.problem(), benchmark.target()
+    benchmark = load(name)
+    problem, reference = benchmark.problem()._replace(name=name), benchmark.reference()
+    best = benchmark.loglike(reference)
     start = perf_counter()
     state = wrapper.setup(problem)
     results = {"chi2": [], "setup": [perf_counter() - start], "run": [], "finalize": []}
@@ -81,9 +82,9 @@ def measure(wrapper, benchmark, repeat):
         results["run"].append(stop - start)
 
         cl = np.asarray(cl)
-        if cl.shape != target.cl.shape:
-            raise SystemExit(f"wrapper returned shape {cl.shape}, expected {target.cl.shape}")
-        results["chi2"].append(float(target.chi2(cl - target.cl)))
+        if cl.shape != reference.shape:
+            raise SystemExit(f"wrapper returned shape {cl.shape}, expected {reference.shape}")
+        results["chi2"].append(float(2 * (best - benchmark.loglike(cl))))
     return results, problem.ells, cl
 
 
@@ -143,22 +144,23 @@ def create(args):
 
 def show(args):
     """List the benchmarks."""
-    table = Table("", "benchmark", "description", "cases", box=box.HORIZONTALS, caption_justify="left",
+    table = Table("  benchmark", "description", box=box.HORIZONTALS, caption_justify="left",
                   caption="* runs by default")
-    for name in list_benchmarks():
-        benchmark = load(name)
-        table.add_row("*" if benchmark.DEFAULT else "", name, benchmark.DESCRIPTION, "\n".join(list_cases(name)))
+    for suite in list_suites():
+        for name, cls in list_benchmarks(suite).items():
+            description = (cls.__doc__ or "").partition("\n")[0].rstrip(".")
+            table.add_row(("* " if cls.default else "  ") + name, description)
     print("Use angmark info with the name of a benchmark for details.\n")
     Console().print(table)
 
 
 def info(args):
     """Print the READMEs of the benchmarks."""
-    names = dict.fromkeys(name.partition("-")[0] for name in select_cases(args.benchmark))
+    suites = dict.fromkeys(name.partition("-")[0] for name in select(args.benchmark))
     console = Console()
-    for name in names:
-        text = files(load(name)).joinpath("README.md").read_text(encoding="utf-8")
-        console.print(Markdown(text))
+    for suite in suites:
+        readme = Path(benchmarks.__file__).parent / suite / "README.md"
+        console.print(Markdown(readme.read_text(encoding="utf-8")))
 
 
 def results_table(rows, repeat):
@@ -176,7 +178,7 @@ def results_table(rows, repeat):
 
 def run(args):
     """Run the benchmarks and print the results."""
-    names = select_cases(args.benchmark)
+    names = select(args.benchmark)
     wrapper = load_wrapper(args.wrapper)
     if args.json:
         details = {"metadata": getattr(wrapper, "metadata", {}), "environment": environment()}
@@ -188,7 +190,7 @@ def run(args):
         for name in names:
             rows[name] = ["[dim]running[/dim]"]
             live.update(results_table(rows, args.repeat), refresh=True)
-            results, ells, cl = measure(wrapper, load(name), args.repeat)
+            results, ells, cl = measure(wrapper, name, args.repeat)
             rows[name] = [(mean_score if quantity == "chi2" else best_time)(results[quantity])
                           for quantity in HEADERS]
             live.update(results_table(rows, args.repeat), refresh=True)
@@ -220,7 +222,7 @@ def main(argv=None):
     run_parser = commands.add_parser("run", description="Run the benchmarks with a wrapper.")
     run_parser.add_argument("wrapper", type=Path, help="Python file made with angmark create")
     run_parser.add_argument("benchmark", nargs="*",
-                            help="names of the benchmarks to run (default: those with a star in angmark list)")
+                            help="names of the benchmarks or suites to run (default: those with a star in angmark list)")
     run_parser.add_argument("--repeat", type=int, default=5, help="number of runs (default: %(default)s)")
     run_parser.add_argument("--json", type=Path,
                             help="append the results of every run to this file, with one line for each benchmark")
@@ -232,7 +234,7 @@ def main(argv=None):
 
     info_parser = commands.add_parser("info", description="Explain the benchmarks, and what to cite.")
     info_parser.add_argument("benchmark", nargs="*",
-                             help="names of the benchmarks (default: those with a star in angmark list)")
+                             help="names of the benchmarks or suites (default: those with a star in angmark list)")
     info_parser.set_defaults(command=info)
 
     if argv[:1] == ["run"]:

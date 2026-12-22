@@ -1,6 +1,6 @@
 # N5K challenge, recomputed spectra
 
-This benchmark is the same as `n5k`, except for the reference spectra.
+These benchmarks are the same as `n5k`, except for the reference spectra.
 The original spectra have two known errors, which are explained by `angmark info n5k`.
 We have therefore run the brute-force calculation again, with accurate spherical Bessel functions and without the Limber approximation at any multipole.
 

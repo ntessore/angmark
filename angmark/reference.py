@@ -31,7 +31,7 @@ import numpy as np
 from scipy.interpolate import CubicSpline
 from scipy.special import jv
 
-from .benchmarks import load, select_cases
+from .benchmarks import load, select
 
 
 def radial_inputs(problem, x):
@@ -290,14 +290,14 @@ def main():
     parser = argparse.ArgumentParser(prog="python -m angmark.reference", description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("output", type=Path, help="output .npz file")
-    parser.add_argument("benchmark", nargs="+", help="names of the benchmarks")
+    parser.add_argument("benchmark", nargs="+", help="names of the benchmarks or suites")
     parser.add_argument("--ells", type=int, nargs="+", help="multipoles (default: all of the benchmark)")
     parser.add_argument("--factor-x", type=float, default=1., help="factor for the number of points in distance")
     parser.add_argument("--factor-k", type=float, default=1., help="factor for the number of points in ln k")
     parser.add_argument("--k-dense", type=float, default=2., help="resolve oscillations up to this k in 1/Mpc")
     parser.add_argument("--dy", type=float, default=.05, help="step of the Bessel function table")
     args = parser.parse_args()
-    names = select_cases(args.benchmark)
+    names = select(args.benchmark)
     problems = [load(name).problem() for name in names]
     ells = args.ells or problems[0].ells.tolist()
     result = spectra(problems, ells, args.factor_x, args.factor_k, args.k_dense, args.dy)

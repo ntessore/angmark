@@ -4,70 +4,83 @@ from pathlib import Path
 
 import numpy as np
 
-from ...problem import Problem, Target, Tracer, gaussian_chi2
+from ...benchmark import Benchmark, GaussianLikelihood
+from ...problem import Problem, Tracer
 
-HERE = Path(__file__).resolve().parent
-DATA = HERE / "data"
-DESCRIPTION = "N5K challenge, original spectra"
-DEFAULT = False  # n5kfix has the same inputs and more accurate spectra
-NG, NS = 10, 5  # numbers of clustering and shear bins
+DATA = Path(__file__).resolve().parent / "data"
 ELLS = np.unique(np.geomspace(2, 2000, 128).astype(int))
+NG, NS = 10, 5  # numbers of clustering and shear bins
 
 
-def problem(name, width):
-    """Tables of the N5K repository."""
-    pk = np.load(DATA / "input/pk.npz")
-    background = np.load(DATA / "input/background.npz")
-    kernels = np.load(DATA / f"input/kernels_{width}width.npz")
-    tracers = [Tracer(kind, kernels[f"z_{key}"], kernels[f"chi_{key}"], kernel)
-               for kind, key in (("clustering", "cl"), ("shear", "sh"))
-               for kernel in kernels[f"kernels_{key}"]]
-    return Problem(
-        name=name,
-        ells=ELLS,
-        k=pk["k"],
-        z=pk["z"],
-        pk=pk["pk_nl"],
-        background={"z": background["z"], "chi": background["chi"], "E": background["Ez"]},
-        cosmology={"Omega_m": .3156, "Omega_b": .0492, "h": .6727, "w0": -1.,
-                   "A_s": 2.12107e-9, "n_s": .9645},
-        tracers=tracers,
-    )
+class _N5K(GaussianLikelihood, Benchmark):
+    """Tables of the N5K repository. The name is the width of the redshift bins.
+
+    The likelihood and the noise are those of the challenge. For the noise, the
+    integrals of the redshift distributions divide 40 lenses and 27 sources per
+    square arcmin among the bins, and the ellipticity scatter is 0.28.
+    """
+
+    default = False  # n5kfix has the same inputs and more accurate spectra
+    fsky = .4
+
+    def problem(self):
+        pk = np.load(DATA / "input/pk.npz")
+        background = np.load(DATA / "input/background.npz")
+        kernels = np.load(DATA / f"input/kernels_{self.name}width.npz")
+        tracers = [Tracer(kind, kernels[f"z_{key}"], kernels[f"chi_{key}"], kernel)
+                   for kind, key in (("clustering", "cl"), ("shear", "sh"))
+                   for kernel in kernels[f"kernels_{key}"]]
+        return Problem(
+            ells=ELLS,
+            k=pk["k"],
+            z=pk["z"],
+            pk=pk["pk_nl"],
+            background={"z": background["z"], "chi": background["chi"], "E": background["Ez"]},
+            cosmology={"Omega_m": .3156, "Omega_b": .0492, "h": .6727, "w0": -1.,
+                       "A_s": 2.12107e-9, "n_s": .9645},
+            tracers=tracers,
+        )
+
+    def reference(self):
+        n = NG + NS
+        pairs = {
+            "gg": [(i, j) for i in range(NG) for j in range(i, NG)],
+            "gs": [(i, j) for i in range(NG) for j in range(NG, n)],
+            "ss": [(i, j) for i in range(NG, n) for j in range(i, n)],
+        }
+        cl = np.empty((len(ELLS), n, n))
+        for tag, indices in pairs.items():
+            file = np.load(DATA / f"tests/benchmarks_nl_{self.name}_cl{tag}.npz")
+            for (i, j), values in zip(indices, file["cls"]):
+                cl[:, i, j] = cl[:, j, i] = values
+        return cl
 
 
-def original(width):
-    """Spectra released by the N5K challenge."""
-    n = NG + NS
-    pairs = {
-        "gg": [(i, j) for i in range(NG) for j in range(i, NG)],
-        "gs": [(i, j) for i in range(NG) for j in range(NG, n)],
-        "ss": [(i, j) for i in range(NG, n) for j in range(i, n)],
-    }
-    files = {tag: np.load(DATA / f"tests/benchmarks_nl_{width}_cl{tag}.npz") for tag in pairs}
-    cl = np.empty((len(files["gg"]["ls"]), n, n))
-    for tag, indices in pairs.items():
-        for (i, j), values in zip(indices, files[tag]["cls"]):
-            cl[:, i, j] = cl[:, j, i] = values
-    return cl
+class Full(_N5K):
+    """N5K, full-width bins, original spectra."""
+
+    noise = [
+        3.5191471802e-8, 2.4852514523e-8, 2.0515620634e-8, 1.8605860095e-8, 1.7952932763e-8,
+        1.8084478676e-8, 1.8809931811e-8, 2.0039365164e-8, 2.1777561090e-8, 2.4038659746e-8,
+        1.2720181572e-9, 7.7091554149e-10, 9.1169359047e-10, 1.3949118357e-9, 5.7820940025e-9,
+    ]
 
 
-def integrate(y, x):
-    """Trapezoidal rule for every column of y."""
-    return np.diff(x) @ (y[1:] + y[:-1]) / 2
+class Half(_N5K):
+    """N5K, half-width bins, original spectra."""
+
+    noise = [
+        3.8321367433e-8, 3.0296934405e-8, 2.5436707927e-8, 2.2401079453e-8, 2.0393973301e-8,
+        1.9028018463e-8, 1.8141758842e-8, 1.7585981053e-8, 1.7277694875e-8, 1.7177049528e-8,
+        2.3433630850e-9, 1.1252591115e-9, 1.0431388668e-9, 1.0686780802e-9, 1.1625095665e-9,
+    ]
 
 
-def target(cl, width):
-    """The given reference spectra, with the N5K covariance."""
-    # 40 lenses and 27 sources per square arcmin, ellipticity scatter 0.28
-    dndz = np.load(DATA / f"input/dNdzs_{width}width.npz")
-    density_cl = integrate(dndz["dNdz_cl"], dndz["z_cl"])
-    density_sh = integrate(dndz["dNdz_sh"], dndz["z_sh"])
-    density_cl *= 40 / density_cl.sum()
-    density_sh *= 27 / density_sh.sum()
-    noise = np.diag(np.r_[1 / density_cl, .28**2 / density_sh] / (180 * 60 / np.pi)**2)
+class Quarter(_N5K):
+    """N5K, quarter-width bins, original spectra."""
 
-    # half the difference of squared bin edges, for 40% of the sky
-    ells = ELLS.astype(float)
-    edges = np.r_[ells, ells[-1]**2 / ells[-2]]
-    nmodes = .4 / 2 * np.diff(edges**2)
-    return Target(cl, gaussian_chi2(cl, noise, nmodes))
+    noise = [
+        3.3411704022e-8, 2.9175507257e-8, 2.5898438051e-8, 2.3397161546e-8, 2.1509175966e-8,
+        1.9955843767e-8, 1.8709983855e-8, 1.7734407047e-8, 1.6909747779e-8, 1.6235956244e-8,
+        3.0430290026e-9, 1.2810046940e-9, 1.0796864559e-9, 9.9973913315e-10, 9.6684031687e-10,
+    ]

@@ -2,28 +2,45 @@
 
 ## Adding a benchmark
 
-Every package in `angmark/benchmarks` is a benchmark, and every module in the package is a case of the benchmark.
-For example, `n5k/half.py` is the case `n5k-half` of the benchmark `n5k`.
-There is no list of benchmarks that has to be updated.
+A benchmark is a subclass of `Benchmark`:
 
-The package contains the following:
+```python
+class Half(Benchmark):
+    """N5K, half-width bins, original spectra."""
+    ...
+```
 
-- `__init__.py` defines `DESCRIPTION`, which is one line for `angmark list`, and `DEFAULT`, which is whether the benchmark runs if no names are given. Functions that are shared by the cases can be defined here as well.
-- `README.md` explains what is specific to the benchmark: the cases, the reference spectra, the origin of the data, and what to cite. It is also shown by `angmark info`, and should therefore be short and without formulas.
+The first line of the docstring is the description in `angmark list`.
+A class with a leading underscore is not a benchmark, and can be used for what several benchmarks have in common.
 
-Each case defines two functions:
+Benchmarks are grouped into suites, which are the packages in `angmark/benchmarks`.
+The class above is defined in `n5k/__init__.py`, and is therefore the benchmark `n5k-half`.
+A name that is not possible for a class is given explicitly: `class ThreeTimesTwoPoint(Benchmark, name="3x2pt")`.
+New classes and packages are found without further changes.
+A package can be divided into modules, as long as its `__init__.py` imports all benchmarks.
+
+The class defines the following:
 
 - `problem()` returns a `Problem` with the inputs.
-- `target()` returns a `Target` with the reference spectra, and a function for the $\Delta\chi^2$ of a difference.
+- `reference()` returns the reference spectra.
+- `loglike(cl)` returns the logarithm of the likelihood of the given spectra.
+- `default = False` is set if the benchmark should only run when it is selected by name.
 
-Every benchmark has at least one case.
+The score is the $\Delta\chi^2$ between the given and the reference spectra, which is computed from `loglike()`.
+Any likelihood can be used, as long as its maximum is at the reference spectra.
+The class `GaussianLikelihood` provides `loglike()` for the covariance of Gaussian fields: `class Half(GaussianLikelihood, Benchmark)`.
+It uses the reference spectra, the attribute `noise` with the noise spectrum of every tracer, and the attribute `fsky`.
 
-Other modules in the package, such as a script that creates the data, need a name with a leading underscore.
+The classes are also imported when the benchmarks do not run.
+Data should therefore be loaded in the methods, and so should packages that take long to import.
+
+Every suite contains a `README.md`, which explains what is specific to it: the benchmarks, the reference spectra, the origin of the data, and what to cite.
+It is shown by `angmark info`, and should therefore be short and without formulas.
 
 The reference spectra can be computed from the inputs by direct quadrature, which requires Numba and SciPy (`pip install -e '.[reference]'`):
 
 ```sh
-python -m angmark.reference output.npz name-of-benchmark
+python -m angmark.reference output.npz name
 ```
 
 The choices that this calculation makes about the inputs are listed in `angmark/reference.py`.
