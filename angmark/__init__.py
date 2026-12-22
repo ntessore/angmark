@@ -2,5 +2,5 @@
 
 from .problem import Problem, Target, Tracer
 
-__version__ = "0.1.1"
+__version__ = "0.1.2"
 __all__ = ["Benchmark", "Problem", "Target", "Tracer"]
