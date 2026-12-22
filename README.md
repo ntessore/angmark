@@ -6,10 +6,7 @@ They are intended in particular for calculations without the Limber approximatio
 Each benchmark consists of tabulated inputs, reference spectra, and a description of how the reference was computed.
 The repository does not contain the codes themselves.
 
-| Benchmark | Cases | Description |
-| --- | --- | --- |
-| [`n5k`](https://github.com/ntessore/angmark/blob/main/angmark/benchmarks/n5k/README.md) | `n5k-full`, `n5k-half`, `n5k-quarter` | N5K challenge for three widths of the redshift bins, with the original spectra |
-| [`n5kfix`](https://github.com/ntessore/angmark/blob/main/angmark/benchmarks/n5kfix/README.md) | `n5kfix-full`, `n5kfix-half`, `n5kfix-quarter` | the same, with recomputed spectra |
+The available benchmarks are shown by `angmark list`, and described in [`angmark/benchmarks`](https://github.com/ntessore/angmark/tree/main/angmark/benchmarks).
 
 ## Usage
 
