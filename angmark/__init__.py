@@ -3,5 +3,5 @@
 from .benchmark import Benchmark, GaussianLikelihood
 from .problem import Problem, Tracer
 
-__version__ = "0.1.3"
+__version__ = "0.2.0"
 __all__ = ["Benchmark", "GaussianLikelihood", "Problem", "Tracer"]
