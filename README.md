@@ -98,6 +98,7 @@ def finalize(state, result):
 ```
 
 The file created by `angmark create` describes these functions and the contents of `problem`.
+The settings of the code can be chosen for each benchmark in `setup()`, for example from the multipoles in `problem.ells`.
 
 The inputs are the tables of the benchmark, without any processing.
 They consist of the power spectrum $P(k, z)$, the background, and the kernels $W(\chi)$ of the tracers.

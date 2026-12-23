@@ -41,7 +41,7 @@ and each tracer has the attributes
 import numpy as np
 
 # Optional information about the code, which is copied to the output of angmark json.
-# The contents are not prescribed.
+# The contents are not prescribed. Settings that are chosen in setup() can be added there.
 metadata = {
     "name": "my code",
     "version": "1.0",
@@ -53,6 +53,11 @@ def setup(problem):
 
     The returned value can be anything, and is passed to run() and finalize().
     It should remain valid for another cosmology and other tracers.
+
+    Settings can be chosen for each benchmark, for example
+
+        ell_limber = 200 if problem.ells[-1] > 200 else None
+        metadata["ell_limber"] = ell_limber
     """
     return None
 

@@ -52,6 +52,7 @@ class GaussianLikelihood:
 
     noise: list         # noise spectrum of every tracer
     fsky: float         # observed fraction of the sky
+    ell_end = None      # multipole after the last one, extrapolated if None
 
     def loglike(self, cl):
         reference, inverse, nmodes = self._gaussian
@@ -63,6 +64,6 @@ class GaussianLikelihood:
         """Reference, inverse of the total spectra, and number of modes."""
         reference = self.reference()
         ells = self.problem().ells.astype(float)
-        edges = np.r_[ells, ells[-1]**2 / ells[-2]]
+        edges = np.r_[ells, self.ell_end or ells[-1]**2 / ells[-2]]
         nmodes = self.fsky / 2 * np.diff(edges**2)
         return reference, np.linalg.inv(reference + np.diag(self.noise)), nmodes

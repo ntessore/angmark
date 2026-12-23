@@ -30,6 +30,7 @@ The score is the $\Delta\chi^2$ between the given and the reference spectra, whi
 Any likelihood can be used, as long as its maximum is at the reference spectra.
 The class `GaussianLikelihood` provides `loglike()` for the covariance of Gaussian fields: `class Half(GaussianLikelihood, Benchmark)`.
 It uses the reference spectra, the attribute `noise` with the noise spectrum of every tracer, and the attribute `fsky`.
+Each multipole stands for all multipoles up to the next one, and the optional attribute `ell_end` is the end of the range of the last one.
 
 The classes are also imported when the benchmarks do not run.
 Data should therefore be loaded in the methods, and so should packages that take long to import.

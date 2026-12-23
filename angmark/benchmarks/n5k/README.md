@@ -2,6 +2,11 @@
 
 These benchmarks have the inputs, covariance and spectra of the N5K challenge, for the nonlinear power spectrum.
 The benchmarks `n5k-full`, `n5k-half` and `n5k-quarter` are for the three widths of the redshift bins.
+They contain all multipoles from 2 to 2000.
+
+The benchmarks `n5k-full-200`, `n5k-half-200` and `n5k-quarter-200` only contain the multipoles below 200, with the same weights.
+The final accuracy target of the challenge is Δχ² ≤ 0.2 for these multipoles.
+The published times of the challenge also include the higher multipoles.
 
 The original spectra have two known errors:
 
@@ -10,11 +15,11 @@ The original spectra have two known errors:
 
 An accurate code is therefore expected to have the following scores:
 
-| Benchmark | Δχ² |
-| --- | --- |
-| `n5k-full` | 0.58 |
-| `n5k-half` | 0.71 |
-| `n5k-quarter` | 0.87 |
+| Benchmark | Δχ² | Δχ² with `-200` |
+| --- | --- | --- |
+| `n5k-full` | 0.58 | 0.0072 |
+| `n5k-half` | 0.71 | 0.0078 |
+| `n5k-quarter` | 0.87 | 0.0113 |
 
 The `n5kfix` suite has the same inputs, and recomputed spectra without these errors.
 
