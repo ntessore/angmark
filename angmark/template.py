@@ -42,26 +42,23 @@ and each tracer has the attributes
 
 import numpy as np
 
-# Optional information about the code, which is copied to the output of angmark json.
-# The contents are not prescribed. Settings that are chosen in setup() can be added there.
-metadata = {
-    "name": "my code",
-    "version": "1.0",
-}
-
 
 def setup(problem):
     """Prepare everything that does not depend on cosmology or tracers.
 
-    The returned value can be anything, and is passed to run() and finalize().
-    It should remain valid for another cosmology and other tracers.
+    The state can be anything, and is passed to run() and finalize(). It should
+    remain valid for another cosmology and other tracers.
 
-    Settings can be chosen for each benchmark, for example
+    The metadata is a dictionary with information about the code, which is copied
+    to the output of angmark json. The contents are not prescribed, and can be
+    empty. It can record settings that are chosen for each benchmark, e.g.
 
         ell_limber = 200 if problem.ells[-1] > 200 else None
-        metadata["ell_limber"] = ell_limber
+        metadata = {"name": "my code", "ell_limber": ell_limber}
     """
-    return None
+    state = None
+    metadata = {"name": "my code", "version": "1.0"}
+    return state, metadata
 
 
 def run(state, problem):

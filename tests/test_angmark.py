@@ -19,7 +19,8 @@ WRAPPER = """
 from angmark.benchmarks import load
 
 def setup(problem):
-    return load(problem.name.replace("n5k-", "n5kfix-")).reference()
+    metadata = {{"name": "test", "ells": len(problem.ells)}}
+    return load(problem.name.replace("n5k-", "n5kfix-")).reference(), metadata
 
 def run(state, problem):
     return {result}
@@ -177,7 +178,7 @@ import time
 from angmark.benchmarks import load
 
 def setup(problem):
-    return {"runs": 0, "cl": load("n5kfix-half").reference()}
+    return {"runs": 0, "cl": load("n5kfix-half").reference()}, {}
 
 def run(state, problem):
     state["runs"] += 1
@@ -240,18 +241,17 @@ def test_json(wrapper, tmp_path):
     with open(path, "a") as f:
         f.write("""
 import os
-metadata = {'name': 'test', 'poles': 30}
 print("message")
 os.system("echo message")  # like a compiled code
 """)
-    command = [sys.executable, "-m", "angmark", "json", path, "n5k-half", "--repeat", "3", "n5kfix-half"]
+    command = [sys.executable, "-m", "angmark", "json", path, "n5k-half", "--repeat", "3", "n5kfix-half-200"]
     done = subprocess.run(command, capture_output=True, text=True, check=True)
     assert done.stderr.split() == ["message", "message"]
     lines = [json.loads(line) for line in done.stdout.splitlines()]
-    assert [line["benchmark"] for line in lines] == ["n5k-half", "n5kfix-half"]
+    assert [line["benchmark"] for line in lines] == ["n5k-half", "n5kfix-half-200"]
+    assert [line["metadata"] for line in lines] == [{"name": "test", "ells": 103}, {"name": "test", "ells": 60}]
     for line in lines:
         assert line["wrapper"] == "my_wrapper.py"
-        assert line["metadata"] == {"name": "test", "poles": 30}
         assert [len(line[key]) for key in ("chi2", "setup", "run", "finalize")] == [3, 1, 3, 3]
         assert {"angmark", "python", "numpy", "cpu"} <= set(line["environment"])
         assert str(tmp_path) not in json.dumps(line)
@@ -286,6 +286,14 @@ def test_create(tmp_path, capsys):
 def test_missing_wrapper(tmp_path):
     with pytest.raises(SystemExit, match="does not exist"):
         main(["run", str(tmp_path / "missing.py")])
+
+
+@pytest.mark.parametrize("returned", ["None", "{}", "(1, 2)", "(1, 2, {})"])
+def test_missing_metadata(tmp_path, returned):
+    path = tmp_path / "my_wrapper.py"
+    path.write_text(f"def setup(problem):\n    return {returned}\n\ndef run(state, problem):\n    pass\n")
+    with pytest.raises(SystemExit, match="metadata"):
+        main(["run", str(path), "n5k-half"])
 
 
 def test_wrong_shape(wrapper):
