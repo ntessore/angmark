@@ -1,6 +1,6 @@
 # Angmark
 
-![The command angmark run fills in a table with the score and the times of each benchmark](docs/run.gif)
+<img src="docs/run.gif" width="636" alt="The command angmark run fills in a table with the score and the times of each benchmark">
 
 This repository contains benchmarks for codes that compute angular power spectra.
 The benchmarks measure whether a code is accurate enough for a given survey, and how fast it is.

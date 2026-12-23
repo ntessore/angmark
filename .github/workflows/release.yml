@@ -25,7 +25,7 @@ jobs:
         # PyPI only shows images with a full address
         env:
           TAG: ${{ github.event.release.tag_name }}
-        run: sed -i "s|](docs/|](https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/${TAG}/docs/|g" README.md
+        run: sed -i -E "s#(\]\(|src=\")docs/#\1https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/${TAG}/docs/#g" README.md
       - name: Build distributions
         # the changed README would otherwise count as a change after the tag
         env:
