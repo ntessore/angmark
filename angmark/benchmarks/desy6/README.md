@@ -32,7 +32,7 @@ The covariance is not modified for the marginalisation over nuisance parameters.
 
 The redshift distributions and the covariance are from the file `3x2pt_2025-07-28-20h_UNBLINDED_wmask_nob2.fits` of the DES Y6 data release, https://des.ncsa.illinois.edu/releases/y6a2.
 Its SHA-256 checksum is `af563b28b5dc8a490e4ee0d9ebdebbe36fef06387f29ae27692205da6f6610e3`.
-We did not find a licence for this file.
+They are included here with the permission of the DES Collaboration.
 The scale cuts and galaxy biases are from the CosmoSIS standard library, https://github.com/cosmosis-developers/cosmosis-standard-library, at commit `a51c641`.
 
 ## Computation
