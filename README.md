@@ -117,6 +117,19 @@ A code is free to choose how it interpolates and extrapolates the tables.
 These choices affect the score. Those made for our own reference spectra are listed in [`angmark/reference.py`](https://github.com/ntessore/angmark/blob/main/angmark/reference.py).
 Every tracer states whether its kernel is smooth. A kernel that is not smooth has jumps, and its table is meant to be read linearly between the samples.
 
+## Including a wrapper in your package
+
+A code can come with its own wrapper, for example as the module `mycode/angmark.py` in the package `mycode`.
+With the option `-m`, the wrapper is given by the name of the module, as in `python -m`:
+
+```sh
+angmark run -m mycode.angmark
+```
+
+The option is also available for `angmark json` and `angmark spectra`.
+The wrapper does not need to import Angmark, which can therefore remain an optional installation for the users of the code.
+Both packages must be installed in the same environment.
+
 ## Contributing
 
 New benchmarks are welcome.
