@@ -1,12 +1,11 @@
 """Base class of the benchmarks."""
 
-from abc import ABC, abstractmethod
 from functools import cached_property
 
 import numpy as np
 
 
-class Benchmark(ABC):
+class Benchmark:
     """A calculation, its reference spectra, and the likelihood for the score.
 
     Every subclass is a benchmark of the suite in which it is defined, unless
@@ -28,20 +27,20 @@ class Benchmark(ABC):
         super().__init_subclass__(**kwargs)
         cls.name = name or cls.__name__.lower()
 
-    @abstractmethod
     def problem(self):
         """Inputs of the calculation, as a Problem."""
+        raise NotImplementedError
 
-    @abstractmethod
     def reference(self):
         """Reference spectra, shape (ells, tracers, tracers)."""
+        raise NotImplementedError
 
-    @abstractmethod
     def loglike(self, cl):
         """Logarithm of the likelihood of the spectra, up to a constant.
 
         The maximum must be at the reference spectra.
         """
+        raise NotImplementedError
 
 
 class GaussianLikelihood:

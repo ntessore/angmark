@@ -63,8 +63,8 @@ class Shear(ThreeTimesTwoPoint):
     pass
 """, vars(suite))
     assert list_benchmarks("suite") == {"suite-3x2pt": suite.ThreeTimesTwoPoint, "suite-shear": suite.Shear}
-    with pytest.raises(TypeError, match="abstract.*problem"):
-        load("suite-3x2pt")
+    with pytest.raises(NotImplementedError):
+        load("suite-3x2pt").problem()
     exec("class SHEAR(_Base): pass", vars(suite))
     with pytest.raises(ValueError, match="suite-shear"):
         list_benchmarks("suite")
