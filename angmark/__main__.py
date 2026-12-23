@@ -275,20 +275,29 @@ def main(argv=None):
     create_parser.set_defaults(command=create)
 
     selection = "names of the benchmarks or suites to run (default: those with a star in angmark list)"
-    wrapper = "Python file made with angmark create, or name of a module with -m"
 
-    run_parser = commands.add_parser("run", description="Run the benchmarks and print a table of the results.")
+    # arguments of all commands that run benchmarks
+    runner = argparse.ArgumentParser(add_help=False)
+    runner.add_argument("-m", dest="module", action="store_true",
+                        help="the wrapper is a module, e.g. mycode.angmark")
+    runner.add_argument("wrapper", help="Python file made with angmark create, or name of a module with -m")
+
+    # arguments of the commands that report scores and times
+    scorer = argparse.ArgumentParser(add_help=False, parents=[runner])
+    scorer.add_argument("benchmark", nargs="*", help=selection)
+    scorer.add_argument("--repeat", type=int, default=5, help="number of runs (default: %(default)s)")
+
+    run_parser = commands.add_parser("run", parents=[scorer],
+                                     description="Run the benchmarks and print a table of the results.")
     run_parser.set_defaults(command=run)
-    json_parser = commands.add_parser("json", description="Run the benchmarks and print the results of every run "
+
+    json_parser = commands.add_parser("json", parents=[scorer],
+                                      description="Run the benchmarks and print the results of every run "
                                       "in JSON format, with one line for each benchmark.")
     json_parser.set_defaults(command=run_json)
-    for subparser in run_parser, json_parser:
-        subparser.add_argument("wrapper", help=wrapper)
-        subparser.add_argument("benchmark", nargs="*", help=selection)
-        subparser.add_argument("--repeat", type=int, default=5, help="number of runs (default: %(default)s)")
 
-    spectra_parser = commands.add_parser("spectra", description="Run the benchmarks once and save the spectra.")
-    spectra_parser.add_argument("wrapper", help=wrapper)
+    spectra_parser = commands.add_parser("spectra", parents=[runner],
+                                         description="Run the benchmarks once and save the spectra.")
     spectra_parser.add_argument("output", type=Path, metavar="spectra.npz", help="output file for the spectra")
     spectra_parser.add_argument("benchmark", nargs="*", help=selection)
     spectra_parser.add_argument("--save-ells", type=Path, metavar="ells.npz", help="output file for the multipoles")
@@ -303,9 +312,6 @@ def main(argv=None):
     info_parser.set_defaults(command=info)
 
     runners = {"run": run_parser, "json": json_parser, "spectra": spectra_parser}
-    for subparser in runners.values():
-        subparser.add_argument("-m", dest="module", action="store_true",
-                               help="the wrapper is a module, e.g. mycode.angmark")
     if argv[0] in runners:
         # allow options between the names, which subparsers do not support
         args = runners[argv[0]].parse_intermixed_args(argv[1:])
