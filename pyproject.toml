@@ -1,5 +1,5 @@
 [build-system]
-requires = ["hatchling>=1.27"]
+requires = ["hatchling>=1.27", "hatch-vcs"]
 build-backend = "hatchling.build"
 
 [project]
@@ -23,7 +23,7 @@ Repository = "https://github.com/ntessore/angmark"
 angmark = "angmark.__main__:main"
 
 [tool.hatch.version]
-path = "angmark/__init__.py"
+source = "vcs"  # from the git tag
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
