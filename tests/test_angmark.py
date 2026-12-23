@@ -288,6 +288,56 @@ def test_missing_wrapper(tmp_path):
         main(["run", str(tmp_path / "missing.py")])
 
 
+@pytest.fixture
+def package(tmp_path, monkeypatch):
+    """Package with a wrapper, a wrapper with a missing dependency, and no wrapper in __init__.py."""
+    path = tmp_path / "mycode"
+    path.mkdir()
+    (path / "__init__.py").write_text("scale = 1")
+    (path / "angmark.py").write_text("from . import scale\n" + WRAPPER.format(result="scale * state"))
+    (path / "broken.py").write_text("import missing_dependency")
+    monkeypatch.setattr(sys, "path", [*sys.path])
+    yield tmp_path
+    for name in [name for name in sys.modules if name.partition(".")[0] == "mycode"]:
+        del sys.modules[name]
+
+
+@pytest.mark.parametrize("installed", [True, False])
+def test_module(package, monkeypatch, capsys, installed):
+    if installed:
+        monkeypatch.syspath_prepend(package)
+    else:
+        monkeypatch.chdir(package)
+    main(["run", "-m", "mycode.angmark", "n5k-half", "--repeat", "1"])
+    out = capsys.readouterr().out
+    assert [name for name in NAMES if name in out] == ["n5k-half"]
+    output = package / "out.npz"
+    main(["spectra", "-m", "mycode.angmark", str(output), "n5kfix-half"])
+    with np.load(output) as data:
+        assert list(data) == ["n5kfix-half"]
+
+
+def test_module_json(package):
+    command = [sys.executable, "-m", "angmark", "json", "-m", "mycode.angmark", "n5k-half", "--repeat", "1"]
+    done = subprocess.run(command, cwd=package, capture_output=True, text=True, check=True)
+    assert json.loads(done.stdout)["wrapper"] == "mycode.angmark"
+
+
+@pytest.mark.parametrize("name", ["missing", "missing.angmark", "mycode.missing", "mycode.angmark.py"])
+def test_missing_module(package, monkeypatch, name):
+    monkeypatch.syspath_prepend(package)
+    with pytest.raises(SystemExit, match=f"module {name} not found"):
+        main(["run", "-m", name])
+
+
+def test_broken_module(package, monkeypatch):
+    monkeypatch.syspath_prepend(package)
+    with pytest.raises(ModuleNotFoundError, match="missing_dependency"):  # not reported as a missing wrapper
+        main(["run", "-m", "mycode.broken"])
+    with pytest.raises(SystemExit, match=r"mycode does not define setup\(\)"):
+        main(["run", "-m", "mycode"])
+
+
 @pytest.mark.parametrize("returned", ["None", "{}", "(1, 2)", "(1, 2, {})"])
 def test_missing_metadata(tmp_path, returned):
     path = tmp_path / "my_wrapper.py"
