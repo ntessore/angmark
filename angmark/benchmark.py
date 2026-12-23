@@ -47,12 +47,13 @@ class GaussianLikelihood:
     """Gaussian likelihood, with the reference spectra as the data.
 
     The covariance is that of Gaussian fields with the reference and noise
-    spectra. Each multipole stands for all multipoles up to the next one.
+    spectra. Each multipole stands for all multipoles up to the next one, and
+    the last one for those up to ell_max.
     """
 
     noise: list         # noise spectrum of every tracer
     fsky: float         # observed fraction of the sky
-    ell_end = None      # multipole after the last one, extrapolated if None
+    ell_max: int        # largest multipole for which the last one stands
 
     def loglike(self, cl):
         reference, inverse, nmodes = self._gaussian
@@ -64,6 +65,6 @@ class GaussianLikelihood:
         """Reference, inverse of the total spectra, and number of modes."""
         reference = self.reference()
         ells = self.problem().ells.astype(float)
-        edges = np.r_[ells, self.ell_end or ells[-1]**2 / ells[-2]]
+        edges = np.r_[ells, self.ell_max + 1]
         nmodes = self.fsky / 2 * np.diff(edges**2)
         return reference, np.linalg.inv(reference + np.diag(self.noise)), nmodes

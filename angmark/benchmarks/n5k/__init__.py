@@ -22,6 +22,7 @@ class _N5K(GaussianLikelihood, Benchmark):
 
     default = False  # n5kfix has the same inputs and more accurate spectra
     fsky = .4
+    ell_max = 2111   # the challenge continues the logarithmic spacing after 2000
     width: str       # width of the redshift bins, as in the names of the files
 
     def problem(self):
@@ -63,7 +64,7 @@ class _Below200:
     The remaining multipoles have the same weights as in the full range.
     """
 
-    ell_end = ELLS[ELLS >= 200][0]
+    ell_max = ELLS[ELLS >= 200][0] - 1
 
     def problem(self):
         return super().problem()._replace(ells=ELLS[ELLS < 200])
