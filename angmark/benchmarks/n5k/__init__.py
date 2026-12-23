@@ -84,10 +84,6 @@ class Full(_N5K):
     ]
 
 
-class Full200(_Below200, Full, name="full-200"):
-    """N5K, full-width bins, original spectra, ℓ < 200."""
-
-
 class Half(_N5K):
     """N5K, half-width bins, original spectra."""
 
@@ -97,10 +93,6 @@ class Half(_N5K):
         1.9028018463e-8, 1.8141758842e-8, 1.7585981053e-8, 1.7277694875e-8, 1.7177049528e-8,
         2.3433630850e-9, 1.1252591115e-9, 1.0431388668e-9, 1.0686780802e-9, 1.1625095665e-9,
     ]
-
-
-class Half200(_Below200, Half, name="half-200"):
-    """N5K, half-width bins, original spectra, ℓ < 200."""
 
 
 class Quarter(_N5K):
@@ -114,5 +106,13 @@ class Quarter(_N5K):
     ]
 
 
-class Quarter200(_Below200, Quarter, name="quarter-200"):
+class Below200Full(_Below200, Full, name="200-full"):
+    """N5K, full-width bins, original spectra, ℓ < 200."""
+
+
+class Below200Half(_Below200, Half, name="200-half"):
+    """N5K, half-width bins, original spectra, ℓ < 200."""
+
+
+class Below200Quarter(_Below200, Quarter, name="200-quarter"):
     """N5K, quarter-width bins, original spectra, ℓ < 200."""

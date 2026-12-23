@@ -23,21 +23,21 @@ class Full(_Recomputed, n5k.Full):
     """N5K, full-width bins, recomputed spectra."""
 
 
-class Full200(n5k._Below200, Full, name="full-200"):
-    """N5K, full-width bins, recomputed spectra, ℓ < 200."""
-
-
 class Half(_Recomputed, n5k.Half):
     """N5K, half-width bins, recomputed spectra."""
-
-
-class Half200(n5k._Below200, Half, name="half-200"):
-    """N5K, half-width bins, recomputed spectra, ℓ < 200."""
 
 
 class Quarter(_Recomputed, n5k.Quarter):
     """N5K, quarter-width bins, recomputed spectra."""
 
 
-class Quarter200(n5k._Below200, Quarter, name="quarter-200"):
+class Below200Full(n5k._Below200, Full, name="200-full"):
+    """N5K, full-width bins, recomputed spectra, ℓ < 200."""
+
+
+class Below200Half(n5k._Below200, Half, name="200-half"):
+    """N5K, half-width bins, recomputed spectra, ℓ < 200."""
+
+
+class Below200Quarter(n5k._Below200, Quarter, name="200-quarter"):
     """N5K, quarter-width bins, recomputed spectra, ℓ < 200."""

@@ -88,7 +88,7 @@ def test_n5k_scores(wrapper, width, chi2):
 
 @pytest.mark.parametrize("width, chi2", [("full", .00715), ("half", .00781), ("quarter", .01127)])
 def test_n5k_below_200(wrapper, width, chi2):
-    full, cut = load(f"n5k-{width}"), load(f"n5k-{width}-200")
+    full, cut = load(f"n5k-{width}"), load(f"n5k-200-{width}")
     low = n5k.ELLS < 200
     np.testing.assert_array_equal(cut.problem().ells, n5k.ELLS[low])
     np.testing.assert_array_equal(cut.reference(), full.reference()[low])
@@ -97,12 +97,12 @@ def test_n5k_below_200(wrapper, width, chi2):
     cl = full.reference()
     cl[low] = load(f"n5kfix-{width}").reference()[low]
     expected = 2 * (full.loglike(full.reference()) - full.loglike(cl))
-    results, _, _ = measure(load_wrapper(wrapper()), f"n5k-{width}-200", 1)
+    results, _, _ = measure(load_wrapper(wrapper()), f"n5k-200-{width}", 1)
     assert results["chi2"] == pytest.approx([expected], rel=1e-12)
     assert expected == pytest.approx(chi2, abs=1e-5)
 
 
-WIDTHS = ["full", "full-200", "half", "half-200", "quarter", "quarter-200"]
+WIDTHS = ["full", "half", "quarter", "200-full", "200-half", "200-quarter"]
 N5K, N5KFIX = ([f"{suite}-{width}" for width in WIDTHS] for suite in ("n5k", "n5kfix"))
 
 COMMON = ["create", "run", "list", "info"]
