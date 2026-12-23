@@ -4,7 +4,7 @@ These benchmarks have the inputs, covariance and spectra of the N5K challenge, f
 The benchmarks `n5k-full`, `n5k-half` and `n5k-quarter` are for the three widths of the redshift bins.
 They contain all multipoles from 2 to 2000.
 
-The benchmarks `n5k-200-full`, `n5k-200-half` and `n5k-200-quarter` only contain the multipoles below 200, with the same weights.
+The benchmarks `n5k-full-200`, `n5k-half-200` and `n5k-quarter-200` only contain the multipoles below 200, with the same weights.
 The final accuracy target of the challenge is Δχ² ≤ 0.2 for these multipoles.
 The published times of the challenge also include the higher multipoles.
 
@@ -23,9 +23,9 @@ An accurate code that continues the kernels to the origin, as in `n5kfix`, is th
 | `n5k-full` | 0.58 |
 | `n5k-half` | 0.714 |
 | `n5k-quarter` | 0.868 |
-| `n5k-200-full` | 0.00715 |
-| `n5k-200-half` | 0.00781 |
-| `n5k-200-quarter` | 0.0113 |
+| `n5k-full-200` | 0.00715 |
+| `n5k-half-200` | 0.00781 |
+| `n5k-quarter-200` | 0.0113 |
 
 The `n5kfix` suite has the same inputs, and recomputed spectra without these errors.
 

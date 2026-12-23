@@ -106,13 +106,13 @@ class Quarter(_N5K):
     ]
 
 
-class Below200Full(_Below200, Full, name="200-full"):
+class Full200(_Below200, Full, name="full-200"):
     """N5K, full-width bins, original spectra, ℓ < 200."""
 
 
-class Below200Half(_Below200, Half, name="200-half"):
+class Half200(_Below200, Half, name="half-200"):
     """N5K, half-width bins, original spectra, ℓ < 200."""
 
 
-class Below200Quarter(_Below200, Quarter, name="200-quarter"):
+class Quarter200(_Below200, Quarter, name="quarter-200"):
     """N5K, quarter-width bins, original spectra, ℓ < 200."""
