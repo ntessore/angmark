@@ -10,10 +10,13 @@ The published times of the challenge also include the higher multipoles.
 
 The original spectra have two known errors:
 
-- They are too large by about 0.03% at most multipoles between 200 and 2000. This is due to an approximation of the spherical Bessel functions in the [version of CCL](https://github.com/LSSTDESC/CCL/blob/1439609369d37e532bfc77c39fac772b7e83b644/src/ccl_utils.c#L143) that computed them.
+- They are too large by about 0.03% at most multipoles between 200 and 2000, and by up to 0.02% between 7 and 200. This is due to an approximation of the spherical Bessel functions in the [version of CCL](https://github.com/LSSTDESC/CCL/blob/1439609369d37e532bfc77c39fac772b7e83b644/src/ccl_utils.c#L143) that computed them.
 - They use the Limber approximation at the last multipole, 2000. The [threshold](https://github.com/LSSTDESC/N5K/blob/b857473/tests/config_nl.yml) was set to 2000, and the full calculation is only done [below the threshold](https://github.com/LSSTDESC/CCL/blob/1439609369d37e532bfc77c39fac772b7e83b644/pyccl/ccl_cls.i#L29).
 
-An accurate code is therefore expected to have the following scores:
+The spectra also depend on how the shear kernels are continued below their first sample, at 26 Mpc.
+The original calculation sets them to zero there, which changes the shear spectra by several per cent at the lowest multipoles.
+
+An accurate code that continues the kernels to the origin, as in `n5kfix`, is therefore expected to have the following scores:
 
 | Benchmark | Δχ² | Δχ² with `-200` |
 | --- | --- | --- |
