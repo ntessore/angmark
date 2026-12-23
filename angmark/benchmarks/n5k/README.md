@@ -21,10 +21,10 @@ An accurate code that continues the kernels to the origin, as in `n5kfix`, is th
 | Benchmark | Δχ² |
 | --- | --- |
 | `n5k-full` | 0.58 |
-| `n5k-full-200` | 0.0072 |
-| `n5k-half` | 0.71 |
-| `n5k-half-200` | 0.0078 |
-| `n5k-quarter` | 0.87 |
+| `n5k-full-200` | 0.00715 |
+| `n5k-half` | 0.714 |
+| `n5k-half-200` | 0.00781 |
+| `n5k-quarter` | 0.868 |
 | `n5k-quarter-200` | 0.0113 |
 
 The `n5kfix` suite has the same inputs, and recomputed spectra without these errors.
