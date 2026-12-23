@@ -11,6 +11,7 @@ class Tracer(NamedTuple):
     z: np.ndarray       # redshifts of the samples
     chi: np.ndarray     # comoving distances of the samples, in Mpc
     kernel: np.ndarray  # samples of the kernel, in 1/Mpc
+    smooth: bool = True  # False if the kernel has jumps, and is linear between the samples
 
 
 class Problem(NamedTuple):

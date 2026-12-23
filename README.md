@@ -113,6 +113,7 @@ $$\Delta_\ell^{\rm shear}(k) = \sqrt{\frac{(\ell+2)!}{(\ell-2)!}} \int_0^\infty 
 
 A code is free to choose how it interpolates and extrapolates the tables.
 These choices affect the score. Those made for our own reference spectra are listed in [`angmark/reference.py`](https://github.com/ntessore/angmark/blob/main/angmark/reference.py).
+Every tracer states whether its kernel is smooth. A kernel that is not smooth has jumps, and its table is meant to be read linearly between the samples.
 
 ## Contributing
 
