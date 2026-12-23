@@ -18,11 +18,14 @@ The original calculation sets them to zero there, which changes the shear spectr
 
 An accurate code that continues the kernels to the origin, as in `n5kfix`, is therefore expected to have the following scores:
 
-| Benchmark | Δχ² | Δχ² with `-200` |
-| --- | --- | --- |
-| `n5k-full` | 0.58 | 0.0072 |
-| `n5k-half` | 0.71 | 0.0078 |
-| `n5k-quarter` | 0.87 | 0.0113 |
+| Benchmark | Δχ² |
+| --- | --- |
+| `n5k-full` | 0.58 |
+| `n5k-full-200` | 0.0072 |
+| `n5k-half` | 0.71 |
+| `n5k-half-200` | 0.0078 |
+| `n5k-quarter` | 0.87 |
+| `n5k-quarter-200` | 0.0113 |
 
 The `n5kfix` suite has the same inputs, and recomputed spectra without these errors.
 
