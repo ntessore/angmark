@@ -131,7 +131,7 @@ def test_version(capsys):
 
 def test_list(capsys, monkeypatch):
     monkeypatch.setenv("COLUMNS", "100")
-    assert list_suites() == ["n5k", "n5kfix"]
+    assert list_suites() == ["desy6", "n5k", "n5kfix"]
     assert list(list_benchmarks("n5k")) == N5K
     main(["list"])
     out = capsys.readouterr().out
@@ -153,11 +153,11 @@ def test_info(capsys):
     assert capsys.readouterr().out == texts["n5kfix"]
     main(["info"])
     out = capsys.readouterr().out
-    assert [name for name in texts if texts[name] in out] == ["n5kfix"]
+    assert [name for name in texts if texts[name] in out] == ["desy6", "n5kfix"]
 
 
 @pytest.mark.parametrize("names, selected", [
-    ([], N5KFIX),
+    ([], ["desy6-1x2pt", "desy6-2x2pt", "desy6-3x2pt", *N5KFIX]),
     (["n5k"], N5K),
     (["n5kfix-half", "n5k-full"], ["n5kfix-half", "n5k-full"]),
     (["n5k-half", "n5k"], ["n5k-half", *(name for name in N5K if name != "n5k-half")])])
