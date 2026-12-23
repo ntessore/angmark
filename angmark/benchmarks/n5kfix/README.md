@@ -15,8 +15,10 @@ We continue them to the origin, where the clustering kernels are zero and the le
 The spectra were computed with the following command, which takes about 10 minutes on 4 cores:
 
 ```sh
-python -m angmark.reference reference.npz n5kfix
+python -m angmark.reference reference.npz n5kfix-full n5kfix-half n5kfix-quarter
 ```
+
+The benchmarks for multipoles below 200 use the same spectra.
 
 ## Citation
 

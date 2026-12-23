@@ -86,7 +86,7 @@ The wrapper defines the following functions:
 ```python
 def setup(problem):
     """Prepare everything that does not depend on cosmology or tracers."""
-    return state
+    return state, metadata
 
 def run(state, problem):
     """Compute the spectra."""
@@ -98,6 +98,8 @@ def finalize(state, result):
 ```
 
 The file created by `angmark create` describes these functions and the contents of `problem`.
+The settings of the code can be chosen for each benchmark in `setup()`, for example from the multipoles in `problem.ells`.
+They can be recorded in the dictionary `metadata`, which is copied to the output of `angmark json`.
 
 The inputs are the tables of the benchmark, without any processing.
 They consist of the power spectrum $P(k, z)$, the background, and the kernels $W(\chi)$ of the tracers.

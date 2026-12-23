@@ -76,14 +76,19 @@ def load_wrapper(path):
 def measure(wrapper, name, repeat):
     """Run a wrapped code repeatedly for the benchmark with the given name.
 
-    Returns the times and scores as {quantity: values}, and the last spectra.
+    Returns the times, scores and metadata as {quantity: values}, the multipoles,
+    and the last spectra.
     """
     benchmark = load(name)
     problem, reference = benchmark.problem()._replace(name=name), benchmark.reference()
     best = benchmark.loglike(reference)
     start = perf_counter()
-    state = wrapper.setup(problem)
+    returned = wrapper.setup(problem)
     results = {"chi2": [], "setup": [perf_counter() - start], "run": [], "finalize": []}
+    if not isinstance(returned, tuple) or len(returned) != 2 or not isinstance(returned[1], dict):
+        raise SystemExit("setup() must return the state and a dictionary with metadata")
+    state, metadata = returned
+    results["metadata"] = json.loads(json.dumps(metadata))  # copy, which fails before the runs
 
     for _ in range(repeat):
         start = perf_counter()
@@ -214,12 +219,11 @@ def run_json(args):
         os.dup2(2, 1)
         names = select(args.benchmark)
         wrapper = load_wrapper(args.wrapper)
-        details = {"metadata": getattr(wrapper, "metadata", {}), "environment": environment()}
-        json.dumps(details)  # fail before the runs if the metadata cannot be written
+        system = environment()
         for name in names:
             values, _, _ = measure(wrapper, name, args.repeat)
             date = datetime.now(timezone.utc).isoformat(timespec="seconds")
-            line = {"wrapper": args.wrapper.name, "benchmark": name, "date": date, **values, **details}
+            line = {"wrapper": args.wrapper.name, "benchmark": name, "date": date, **values, "environment": system}
             print(json.dumps(line), file=output, flush=True)
 
 
