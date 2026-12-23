@@ -36,6 +36,8 @@ and each tracer has the attributes
     z           redshifts of the kernel
     chi         comoving distances of the kernel, in Mpc
     kernel      kernel W(chi), in 1/Mpc
+    smooth      False if the kernel has jumps. The kernel is then linear between
+                its samples.
 """
 
 import numpy as np

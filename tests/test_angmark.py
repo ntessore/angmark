@@ -41,6 +41,7 @@ def test_benchmark(name):
     problem, reference = benchmark.problem(), benchmark.reference()
     n = len(problem.tracers)
     assert problem.pk.shape == (len(problem.z), len(problem.k))
+    assert all(tracer.smooth for tracer in problem.tracers)
     assert benchmark.loglike(reference) > benchmark.loglike(1.001 * reference)
     assert reference.shape == (len(problem.ells), n, n)
     np.testing.assert_allclose(reference, reference.transpose(0, 2, 1), rtol=0, atol=1e-16)

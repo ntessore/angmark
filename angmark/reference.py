@@ -15,6 +15,8 @@ samples. The calculation makes the following choices:
   zero at the origin if it is not in the table.
 - Shear kernels are divided by their prefactor. The resulting lensing efficiency
   is a cubic spline in redshift, with a value of one at the origin.
+- For tracers that are not smooth, the kernel per unit redshift or the lensing
+  efficiency is linear between the samples instead of a cubic spline.
 - All kernels are zero above the last sample.
 
 Benchmarks that only differ in the values of the kernels can be computed
@@ -65,7 +67,10 @@ def radial_inputs(problem, x):
             i = 0 if origin else 1
             values = np.r_[1., tracer.kernel[i:] / (amplitude * chi[i:] * (1 + z[i:]))]
             factor = amplitude * (1 + zx) / x
-        values = CubicSpline(zs, values, extrapolate=False)(zx)
+        if not tracer.smooth:
+            values = np.interp(zx, zs, values)
+        else:
+            values = CubicSpline(zs, values, extrapolate=False)(zx)
         radial.append(factor * np.nan_to_num(values))
     radial = np.array(radial)
     radial[:, x > chi[-1]] = 0.
