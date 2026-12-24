@@ -1,4 +1,4 @@
-"""Survey presets of binny."""
+"""Redshift distributions of surveys from binny, with one analysis for all."""
 
 from pathlib import Path
 
@@ -19,14 +19,15 @@ class _Binny(GaussianLikelihood, Benchmark):
     """
 
     default = False
-    smooth = True    # whether the kernels are smooth
     ell_max = 2111   # the multipoles are those of N5K, with the same spacing after 2000
 
     def problem(self):
         with np.load(HERE / "cosmology.npz") as data:
             cosmology = dict(data)
         with np.load(HERE / f"{self.name}.npz") as data:
-            tracers = [Tracer(kind, data["z"], data["chi"], kernel, self.smooth)
+            # bins that are tables or have hard edges are not smooth, but the shear kernels are
+            smooth = {"clustering": not data["table"], "shear": True}
+            tracers = [Tracer(kind, data["z"], data["chi"], kernel, smooth[kind])
                        for kind in ("clustering", "shear") for kernel in data[kind]]
         k, z, pk = (cosmology.pop(key) for key in ("k", "z", "pk"))
         background = {key: cosmology.pop(name) for key, name in
@@ -52,35 +53,65 @@ class _Binny(GaussianLikelihood, Benchmark):
             return float(data["fsky"])
 
 
-class DESY1(_Binny, name="des-y1"):
-    """DES Year 1, 5 clustering and 4 shear bins."""
-
-
 class LSSTY1(_Binny, name="lsst-y1"):
-    """LSST Year 1, 5 clustering and 5 shear bins."""
+    """LSST Year 1 forecast, 5 clustering and 5 shear bins."""
 
 
 class LSSTY10(_Binny, name="lsst-y10"):
-    """LSST Year 10, 10 clustering and 5 shear bins."""
+    """LSST Year 10 forecast, 10 clustering and 5 shear bins."""
 
 
 class RomanOptimistic(_Binny, name="roman-optimistic"):
-    """Roman HLS, optimistic, 10 clustering and 10 shear bins."""
+    """Roman HLS forecast, optimistic, 10 clustering and 10 shear bins."""
 
 
 class RomanConservative(_Binny, name="roman-conservative"):
-    """Roman HLS, conservative, 10 clustering and 10 shear bins."""
+    """Roman HLS forecast, conservative, 10 clustering and 10 shear bins."""
 
 
 class RomanWide(_Binny, name="roman-wide"):
-    """Roman wide, 10 clustering and 10 shear bins."""
+    """Roman wide survey forecast, 10 clustering and 10 shear bins."""
 
 
 class EuclidWL(_Binny, name="euclid-wl"):
-    """Euclid weak lensing, 10 shear bins."""
+    """Euclid weak lensing forecast, 10 shear bins."""
 
 
 class EuclidSpec(_Binny, name="euclid-spec"):
-    """Euclid spectroscopic sample, 4 clustering bins."""
+    """Euclid spectroscopic forecast, 4 clustering bins."""
 
-    smooth = False   # the bins have hard edges
+
+class EuclidDR3(_Binny, name="euclid-dr3"):
+    """Euclid DR3-like simulation, 13 clustering and 13 shear bins."""
+
+
+class DESY6(_Binny, name="des-y6"):
+    """DES Year 6, 6 clustering and 4 shear bins."""
+
+
+class KiDS450(_Binny, name="kids-450"):
+    """KiDS-450, 4 shear bins."""
+
+
+class KV450(_Binny, name="kids-kv450"):
+    """KiDS+VIKING-450, 5 shear bins."""
+
+
+class KiDS1000(_Binny, name="kids-1000"):
+    """KiDS-1000, 5 shear bins."""
+
+
+class KiDS1000vdB22(_Binny, name="kids-1000-vdb22"):
+    """KiDS-1000 with the calibration of van den Busch et al. (2022), 5 shear bins."""
+
+
+class KiDSLegacy(_Binny, name="kids-legacy"):
+    """KiDS-Legacy, 6 shear bins."""
+
+
+class DESINGC(_Binny, name="desi-ngc"):
+    """DESI DR1, North Galactic Cap, 6 clustering samples."""
+
+
+class DESISGC(_Binny, name="desi-sgc"):
+    """DESI DR1, South Galactic Cap, 6 clustering samples."""
