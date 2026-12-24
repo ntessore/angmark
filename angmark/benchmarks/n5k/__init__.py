@@ -13,7 +13,7 @@ NG, NS = 10, 5  # numbers of clustering and shear bins
 
 
 class _N5K(GaussianLikelihood, Benchmark):
-    """Tables of the N5K repository. The name is the width of the redshift bins.
+    """Tables of the N5K repository.
 
     The likelihood and the noise are those of the challenge. For the noise, the
     integrals of the redshift distributions divide 40 lenses and 27 sources per
@@ -22,11 +22,13 @@ class _N5K(GaussianLikelihood, Benchmark):
 
     default = False  # n5kfix has the same inputs and more accurate spectra
     fsky = .4
+    ell_max = 2111   # the challenge continues the logarithmic spacing after 2000
+    width: str       # width of the redshift bins, as in the names of the files
 
     def problem(self):
         pk = np.load(DATA / "input/pk.npz")
         background = np.load(DATA / "input/background.npz")
-        kernels = np.load(DATA / f"input/kernels_{self.name}width.npz")
+        kernels = np.load(DATA / f"input/kernels_{self.width}width.npz")
         tracers = [Tracer(kind, kernels[f"z_{key}"], kernels[f"chi_{key}"], kernel)
                    for kind, key in (("clustering", "cl"), ("shear", "sh"))
                    for kernel in kernels[f"kernels_{key}"]]
@@ -50,15 +52,31 @@ class _N5K(GaussianLikelihood, Benchmark):
         }
         cl = np.empty((len(ELLS), n, n))
         for tag, indices in pairs.items():
-            file = np.load(DATA / f"tests/benchmarks_nl_{self.name}_cl{tag}.npz")
+            file = np.load(DATA / f"tests/benchmarks_nl_{self.width}_cl{tag}.npz")
             for (i, j), values in zip(indices, file["cls"]):
                 cl[:, i, j] = cl[:, j, i] = values
         return cl
 
 
+class _Below200:
+    """Only the multipoles below 200, as in the final accuracy target of N5K.
+
+    The remaining multipoles have the same weights as in the full range.
+    """
+
+    ell_max = ELLS[ELLS >= 200][0] - 1
+
+    def problem(self):
+        return super().problem()._replace(ells=ELLS[ELLS < 200])
+
+    def reference(self):
+        return super().reference()[ELLS < 200]
+
+
 class Full(_N5K):
     """N5K, full-width bins, original spectra."""
 
+    width = "full"
     noise = [
         3.5191471802e-8, 2.4852514523e-8, 2.0515620634e-8, 1.8605860095e-8, 1.7952932763e-8,
         1.8084478676e-8, 1.8809931811e-8, 2.0039365164e-8, 2.1777561090e-8, 2.4038659746e-8,
@@ -69,6 +87,7 @@ class Full(_N5K):
 class Half(_N5K):
     """N5K, half-width bins, original spectra."""
 
+    width = "half"
     noise = [
         3.8321367433e-8, 3.0296934405e-8, 2.5436707927e-8, 2.2401079453e-8, 2.0393973301e-8,
         1.9028018463e-8, 1.8141758842e-8, 1.7585981053e-8, 1.7277694875e-8, 1.7177049528e-8,
@@ -79,8 +98,21 @@ class Half(_N5K):
 class Quarter(_N5K):
     """N5K, quarter-width bins, original spectra."""
 
+    width = "quarter"
     noise = [
         3.3411704022e-8, 2.9175507257e-8, 2.5898438051e-8, 2.3397161546e-8, 2.1509175966e-8,
         1.9955843767e-8, 1.8709983855e-8, 1.7734407047e-8, 1.6909747779e-8, 1.6235956244e-8,
         3.0430290026e-9, 1.2810046940e-9, 1.0796864559e-9, 9.9973913315e-10, 9.6684031687e-10,
     ]
+
+
+class Full200(_Below200, Full, name="full-200"):
+    """N5K, full-width bins, original spectra, ℓ < 200."""
+
+
+class Half200(_Below200, Half, name="half-200"):
+    """N5K, half-width bins, original spectra, ℓ < 200."""
+
+
+class Quarter200(_Below200, Quarter, name="quarter-200"):
+    """N5K, quarter-width bins, original spectra, ℓ < 200."""

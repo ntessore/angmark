@@ -1,5 +1,7 @@
 # Angmark
 
+<img src="docs/run.gif" width="636" alt="The command angmark run fills in a table with the score and the times of each benchmark">
+
 This repository contains benchmarks for codes that compute angular power spectra.
 The benchmarks measure whether a code is accurate enough for a given survey, and how fast it is.
 They are intended in particular for calculations without the Limber approximation.
@@ -86,7 +88,7 @@ The wrapper defines the following functions:
 ```python
 def setup(problem):
     """Prepare everything that does not depend on cosmology or tracers."""
-    return state
+    return state, metadata
 
 def run(state, problem):
     """Compute the spectra."""
@@ -98,6 +100,8 @@ def finalize(state, result):
 ```
 
 The file created by `angmark create` describes these functions and the contents of `problem`.
+The settings of the code can be chosen for each benchmark in `setup()`, for example from the multipoles in `problem.ells`.
+They can be recorded in the dictionary `metadata`, which is copied to the output of `angmark json`.
 
 The inputs are the tables of the benchmark, without any processing.
 They consist of the power spectrum $P(k, z)$, the background, and the kernels $W(\chi)$ of the tracers.
@@ -114,6 +118,19 @@ $$\Delta_\ell^{\rm shear}(k) = \sqrt{\frac{(\ell+2)!}{(\ell-2)!}} \int_0^\infty 
 A code is free to choose how it interpolates and extrapolates the tables.
 These choices affect the score. Those made for our own reference spectra are listed in [`angmark/reference.py`](https://github.com/ntessore/angmark/blob/main/angmark/reference.py).
 Every tracer states whether its kernel is smooth. A kernel that is not smooth has jumps, and its table is meant to be read linearly between the samples.
+
+## Including a wrapper in your package
+
+A code can come with its own wrapper, for example as the module `mycode/angmark.py` in the package `mycode`.
+With the option `-m`, the wrapper is given by the name of the module, as in `python -m`:
+
+```sh
+angmark run -m mycode.angmark
+```
+
+The option is also available for `angmark json` and `angmark spectra`.
+The wrapper does not need to import Angmark, which can therefore remain an optional installation for the users of the code.
+Both packages must be installed in the same environment.
 
 ## Contributing
 

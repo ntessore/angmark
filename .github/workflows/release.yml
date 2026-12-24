@@ -16,14 +16,23 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
+          fetch-depth: 0  # the version is taken from the git tags
           persist-credentials: false
       - uses: actions/setup-python@v7
         with:
           python-version: "3.x"
+      - name: Link the images of the README to this release
+        # PyPI only shows images with a full address
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+        run: sed -i -E "s#(\]\(|src=\")docs/#\1https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/${TAG}/docs/#g" README.md
       - name: Build distributions
+        # the changed README would otherwise count as a change after the tag
+        env:
+          TAG: ${{ github.event.release.tag_name }}
         run: |
           python -m pip install build
-          python -m build
+          SETUPTOOLS_SCM_PRETEND_VERSION="${TAG#v}" python -m build
       - uses: actions/upload-artifact@v7
         with:
           name: dist
