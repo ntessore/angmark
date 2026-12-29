@@ -1,6 +1,6 @@
 # Redshift distributions from binny
 
-These benchmarks use the redshift distributions that [binny](https://github.com/binny-org/binny) 2.5.0 provides for a number of surveys.
+These benchmarks use the redshift distributions that [binny](https://github.com/binny-org/binny) 2.6.0 provides for a number of surveys.
 Some are forecasts with a fitted form, and some are the distributions that the surveys released.
 
 | Benchmark | Distributions | Kind | Tracers |
@@ -99,7 +99,7 @@ In all cases, the change in the score from these differences is below 10⁻⁵.
 
 ## Computation
 
-The tables are made by `make.py` in this folder, which requires `pybinny==2.5.0` and `camb`.
+The tables are made by `make.py` in this folder, which requires `pybinny==2.6.0` and `camb==2.0.5`.
 The spectra of each benchmark were computed with the following command, and then collected in `reference.npz`:
 
 ```sh
