@@ -1,6 +1,6 @@
 """Make the tables of the binny suite.
 
-Requires pybinny 2.6.0 and CAMB 2.0.5:
+Requires pybinny and CAMB, in the versions recorded in requirements.txt:
 
     python make.py
 

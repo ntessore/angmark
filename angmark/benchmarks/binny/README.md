@@ -99,7 +99,8 @@ In all cases, the change in the score from these differences is below 10⁻⁵.
 
 ## Computation
 
-The tables are made by `make.py` in this folder, which requires `pybinny==2.6.0` and `camb==2.0.5`.
+The tables are made by `make.py` in this folder, which requires `pybinny` and `camb`.
+The file `requirements.txt` records the versions of all packages that were used to compute the tables and the reference spectra.
 The spectra of each benchmark were computed with the following command, and then collected in `reference.npz`:
 
 ```sh
