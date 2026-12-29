@@ -42,7 +42,8 @@ def test_benchmark(name):
     problem, reference = benchmark.problem(), benchmark.reference()
     n = len(problem.tracers)
     assert problem.pk.shape == (len(problem.z), len(problem.k))
-    assert all(tracer.smooth for tracer in problem.tracers)
+    tables = name in ("binny-euclid-spec", "binny-euclid-dr3", "binny-des-y6", "binny-desi-ngc", "binny-desi-sgc")
+    assert all(tracer.smooth == (not tables or tracer.type == "shear") for tracer in problem.tracers)
     assert benchmark.loglike(reference) > benchmark.loglike(1.001 * reference)
     assert reference.shape == (len(problem.ells), n, n)
     np.testing.assert_allclose(reference, reference.transpose(0, 2, 1), rtol=0, atol=1e-16)
@@ -131,14 +132,14 @@ def test_version(capsys):
 
 def test_list(capsys, monkeypatch):
     monkeypatch.setenv("COLUMNS", "100")
-    assert list_suites() == ["desy6", "n5k", "n5kfix"]
+    assert list_suites() == ["binny", "desy6", "n5k", "n5kfix"]
     assert list(list_benchmarks("n5k")) == N5K
     main(["list"])
     out = capsys.readouterr().out
     lines = [line.split() for line in out.splitlines()]
     assert "angmark info" in out.splitlines()[0]
     assert [line[1] for line in lines if line[:1] == ["*"]] == [*select([]), "runs"]  # and the caption
-    assert [line[0] for line in lines if line and line[0] in NAMES] == N5K
+    assert [line[0] for line in lines if line and line[0] in NAMES][-len(N5K):] == N5K
     assert "N5K, half-width bins, recomputed spectra" in next(line for line in out.splitlines() if "fix-half" in line)
 
 
